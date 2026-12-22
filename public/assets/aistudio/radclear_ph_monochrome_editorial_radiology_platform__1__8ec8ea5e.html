@@ -1,0 +1,2134 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RadClear PH — Online Radiology in the Philippines</title>
+
+  <!-- Google Fonts: Inter (UI/Headings/Wordmark), Newsreader (Verbatim Medical Quotes), JetBrains Mono (Metadata/Prices/Ticks) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#F4F3F1',
+            surface: '#FAF9F7',
+            tint: '#EAE8E4',
+            ink: '#0E0E0E',
+            rule: '#1A1A1A',
+            hairline: '#D5D2CC',
+            muted: '#52524E',
+            amber: {
+              signal: '#DF9E23',
+            },
+          },
+          fontFamily: {
+            sans: ['"Inter"', 'system-ui', '-apple-system', 'sans-serif'],
+            serif: ['"Newsreader"', 'Georgia', 'serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Supabase JS v2 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    /* Swiss Clinical Editorial Base — Flat, 0px Radius, Zero Drop Shadows */
+    body {
+      background-color: #F4F3F1;
+      color: #0E0E0E;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    * {
+      border-radius: 0px !important;
+      box-shadow: none !important;
+    }
+
+    /* Giant Full-Width Focus Wordmark */
+    .wordmark-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      line-height: 0.92;
+      user-select: none;
+    }
+
+    .wordmark-letter {
+      font-family: 'Inter', sans-serif;
+      font-weight: 500;
+      color: #0E0E0E;
+      font-size: clamp(2.4rem, 11.4vw, 9.5rem);
+      letter-spacing: -0.02em;
+    }
+
+    .focus-d {
+      display: inline-block;
+      filter: blur(4px);
+      transition: filter 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: default;
+    }
+
+    @media (max-width: 640px) {
+      .focus-d {
+        filter: blur(2.6px);
+      }
+    }
+
+    .wordmark-row:hover .focus-d,
+    .wordmark-row:focus-within .focus-d {
+      filter: blur(0px);
+    }
+
+    /* Interactive Borderless Stylized Radiology Stage */
+    .hero-xray-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+    }
+
+    .xray-stage {
+      position: relative;
+      user-select: none;
+      touch-action: none;
+      cursor: ew-resize;
+      overflow: hidden;
+      background: transparent;
+      flex: 1;
+      aspect-ratio: 4 / 3;
+      max-height: 430px;
+    }
+
+    .xray-layer-base,
+    .xray-layer-diagnostic {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .xray-layer-diagnostic {
+      clip-path: inset(0 0 0 var(--split, 50%));
+      background-color: #0E0E0E;
+    }
+
+    .xray-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+    }
+
+    .xray-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+    }
+
+    .xray-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: var(--split, 50%);
+      width: 2px;
+      background-color: #DF9E23;
+      transform: translateX(-1px);
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    .xray-tri-top {
+      position: absolute;
+      top: 0;
+      left: var(--split, 50%);
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-top: 9px solid #DF9E23;
+      pointer-events: none;
+      z-index: 13;
+    }
+
+    .xray-tri-bottom {
+      position: absolute;
+      bottom: 0;
+      left: var(--split, 50%);
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-bottom: 9px solid #DF9E23;
+      pointer-events: none;
+      z-index: 13;
+    }
+
+    .xray-vertical-ruler {
+      width: 14px;
+      height: 82%;
+      max-height: 320px;
+      flex-shrink: 0;
+      background-image:
+        repeating-linear-gradient(to bottom, #1A1A1A 0, #1A1A1A 1px, transparent 1px, transparent 10%),
+        repeating-linear-gradient(to bottom, #78756E 0, #78756E 1px, transparent 1px, transparent 2.5%);
+      background-size: 12px 100%, 6px 100%;
+      background-position: right top, right top;
+      background-repeat: no-repeat;
+    }
+
+    /* Subtle Editorial Bracket for Sample Report */
+    .amber-bracket {
+      position: relative;
+      padding-left: 18px;
+    }
+    .amber-bracket::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 6px;
+      border-left: 2px solid #DF9E23;
+      border-top: 2px solid #DF9E23;
+      border-bottom: 2px solid #DF9E23;
+    }
+
+    /* Pricing Row Micro-interaction */
+    .ledger-row {
+      transition: background-color 0.14s ease, padding-left 0.14s ease;
+    }
+    .ledger-row:hover {
+      background-color: #EAE8E4;
+      padding-left: 10px;
+    }
+
+    /* Vertical-Slice Barcode Upload Meter */
+    .slice-meter {
+      display: grid;
+      grid-template-columns: repeat(36, 1fr);
+      gap: 2px;
+      height: 24px;
+    }
+    .slice-bar {
+      background-color: #D5D2CC;
+      transition: background-color 0.18s ease;
+    }
+    .slice-bar.filled {
+      background-color: #0E0E0E;
+    }
+    .slice-bar.playhead {
+      background-color: #DF9E23;
+    }
+
+    /* Mobile Ruler Progress Indicator */
+    .ruler-track {
+      position: relative;
+      height: 18px;
+      border-bottom: 1px solid #0E0E0E;
+      background-image:
+        repeating-linear-gradient(to right, #0E0E0E 0, #0E0E0E 1px, transparent 1px, transparent 10%),
+        repeating-linear-gradient(to right, #52524E 0, #52524E 1px, transparent 1px, transparent 2.5%);
+      background-size: 100% 10px, 100% 5px;
+      background-position: bottom left, bottom left;
+      background-repeat: no-repeat;
+    }
+    .ruler-pointer {
+      position: absolute;
+      top: -2px;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-top: 8px solid #DF9E23;
+      transition: left 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* FAQ Accordion */
+    details summary::-webkit-details-marker {
+      display: none;
+    }
+    details[open] .faq-plus {
+      transform: rotate(45deg);
+    }
+
+    /* Drawer & Modal Transitions */
+    .panel-backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+    .panel-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .drawer-sheet {
+      transform: translateX(100%);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .drawer-sheet.open {
+      transform: translateX(0);
+    }
+  </style>
+</head>
+<body class="bg-paper text-ink antialiased selection:bg-ink selection:text-paper">
+
+  <!-- =========================================================
+       1. EMERGENCY HARD-STOP BAR
+  ========================================================== -->
+  <div class="bg-rule text-paper text-center px-4 py-2 font-mono text-[11px] tracking-wide">
+    <span class="text-amber-signal font-semibold uppercase mr-1.5">NOT FOR EMERGENCIES —</span>
+    If you have chest pain, stroke symptoms, severe trauma, or acute shortness of breath, proceed to the nearest Emergency Room immediately.
+  </div>
+
+  <!-- =========================================================
+       2. STICKY UTILITY HEADER
+  ========================================================== -->
+  <header class="sticky top-0 z-40 bg-paper/95 backdrop-blur-sm border-b border-rule">
+    <div class="max-w-[1280px] mx-auto px-4 sm:px-8 h-14 flex items-center justify-between gap-4">
+      <a href="#top" class="flex items-center gap-2.5 text-sm font-medium text-ink shrink-0">
+        <!-- Golden-Amber Sunburst Icon -->
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#DF9E23" stroke-width="1.8" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" fill="#DF9E23" stroke="none" />
+          <line x1="12" y1="2" x2="12" y2="5.5" />
+          <line x1="12" y1="18.5" x2="12" y2="22" />
+          <line x1="2" y1="12" x2="5.5" y2="12" />
+          <line x1="18.5" y1="12" x2="22" y2="12" />
+          <line x1="4.9" y1="4.9" x2="7.4" y2="7.4" />
+          <line x1="16.6" y1="16.6" x2="19.1" y2="19.1" />
+          <line x1="19.1" y1="4.9" x2="16.6" y2="7.4" />
+          <line x1="7.4" y1="16.6" x2="4.9" y2="19.1" />
+        </svg>
+        <span class="hidden sm:inline">Online radiology in <strong class="font-semibold">the Philippines</strong></span>
+        <span class="sm:hidden font-semibold tracking-wider text-xs uppercase">RadClear PH</span>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-6 text-sm text-ink">
+        <a href="#how-it-works" class="hover:text-muted transition-colors">How it works</a>
+        <a href="#fees" class="hover:text-muted transition-colors">Fees</a>
+        <a href="#clinics" class="hover:text-muted transition-colors">For clinics</a>
+      </nav>
+
+      <div class="flex items-center gap-3 shrink-0">
+        <span id="modePill" class="hidden sm:inline-block font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 border border-rule bg-surface text-muted">
+          DEMO MODE
+        </span>
+        <button type="button" onclick="openTrackModal()" class="text-sm font-medium text-ink hover:text-amber-signal transition-colors inline-flex items-center gap-1.5">
+          <span>Track my case</span>
+          <span class="font-mono text-xs">↗</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- =========================================================
+         3. HERO SECTION (STYLIZED RADIOLOGY EDITORIAL COMPOSITION)
+    ========================================================== -->
+    <section class="bg-paper">
+      <div class="max-w-[1280px] mx-auto px-4 sm:px-8 pt-6 sm:pt-8 pb-10 sm:pb-14">
+        <!-- Giant Edge-to-Edge Wordmark (Hover/Focus to sharpen 'D') -->
+        <div class="wordmark-row pb-6 sm:pb-10" tabindex="0" aria-label="RADCLEAR">
+          <span class="wordmark-letter">R</span>
+          <span class="wordmark-letter">A</span>
+          <span class="wordmark-letter focus-d">D</span>
+          <span class="wordmark-letter">C</span>
+          <span class="wordmark-letter">L</span>
+          <span class="wordmark-letter">E</span>
+          <span class="wordmark-letter">A</span>
+          <span class="wordmark-letter">R</span>
+        </div>
+
+        <!-- Two-Column Hero Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-center">
+          <!-- Left Column (~42%): Headline, Subheadline & CTAs -->
+          <div class="lg:col-span-5 space-y-6">
+            <h1 class="font-sans font-bold text-4xl sm:text-5xl lg:text-[3.4rem] leading-[1.06] tracking-[-0.03em] text-ink">
+              Understand your radiology report.
+            </h1>
+            <p class="text-base sm:text-lg text-muted leading-relaxed max-w-md">
+              A board-certified radiologist can explain your written report or review your original scans.
+            </p>
+            <div class="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                onclick="openIntake('tier1', 't1-xray')"
+                class="px-5 py-3.5 bg-ink text-paper text-sm font-medium hover:bg-ink/85 transition-colors inline-flex items-center gap-2"
+              >
+                <span>Explain my report</span>
+                <span class="font-mono text-xs">↗</span>
+              </button>
+              <button
+                type="button"
+                onclick="openIntake('tier2', 't2-ct')"
+                class="px-5 py-3.5 bg-transparent border border-ink text-ink text-sm font-medium hover:bg-tint transition-colors inline-flex items-center gap-2"
+              >
+                <span>Review my scans</span>
+                <span class="font-mono text-xs">↗</span>
+              </button>
+            </div>
+            <div class="pt-1 flex flex-wrap items-center gap-4">
+              <button type="button" onclick="openSampleModal()" class="font-mono text-xs text-muted underline underline-offset-4 hover:text-ink transition-colors">
+                Preview anonymized sample reports ↗
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Column (~58%): Borderless Interactive Stylized Radiology Illustration -->
+          <div class="lg:col-span-7 flex items-center justify-end lg:pl-4">
+            <div class="hero-xray-wrap">
+              <div
+                id="xrayStage"
+                class="xray-stage"
+                style="--split: 50%;"
+                role="img"
+                aria-label="Interactive stylized radiology illustration comparing halftone wireframe CT gantry and thoracic print on the left with high-contrast dark-film diagnostic view on the right"
+              >
+                <!-- LEFT LAYER: Stippled Halftone Wireframe Print on #F4F3F1 Paper -->
+                <div class="xray-layer-base">
+                  <canvas id="radHalftoneCanvas" class="xray-canvas"></canvas>
+                  <svg id="radLightSvg" class="xray-svg" viewBox="0 0 600 450" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <!-- Concentric CT Gantry Aperture Rings -->
+                    <g stroke="#1A1A1A" stroke-opacity="0.22" stroke-width="0.9">
+                      <circle cx="300" cy="225" r="205" stroke-dasharray="2 6" />
+                      <circle cx="300" cy="225" r="175" />
+                      <circle cx="300" cy="225" r="142" stroke-opacity="0.32" stroke-dasharray="8 4" />
+                      <circle cx="300" cy="225" r="106" stroke-opacity="0.18" />
+                    </g>
+                    <!-- Degree Tick Marks (Injected via JS) -->
+                    <g id="gantryTicksLight" stroke="#1A1A1A" stroke-opacity="0.45" stroke-width="1"></g>
+
+                    <!-- Collimator Shutter Crosshairs -->
+                    <g stroke="#1A1A1A" stroke-opacity="0.26" stroke-width="0.9" stroke-dasharray="4 4">
+                      <line x1="62" y1="225" x2="538" y2="225" />
+                      <line x1="300" y1="18" x2="300" y2="432" />
+                    </g>
+
+                    <!-- Central Tracheal / Vertebral Axis -->
+                    <g stroke="#0E0E0E" stroke-width="1.2" stroke-opacity="0.55">
+                      <line x1="300" y1="68" x2="300" y2="378" />
+                      <rect x="292" y="76" width="16" height="10" fill="none" stroke-opacity="0.35" />
+                      <rect x="291" y="94" width="18" height="11" fill="none" stroke-opacity="0.35" />
+                      <rect x="290" y="113" width="20" height="12" fill="none" stroke-opacity="0.35" />
+                      <rect x="289" y="133" width="22" height="12" fill="none" stroke-opacity="0.35" />
+                      <rect x="288" y="153" width="24" height="13" fill="none" stroke-opacity="0.35" />
+                      <rect x="287" y="174" width="26" height="13" fill="none" stroke-opacity="0.35" />
+                      <rect x="287" y="195" width="26" height="13" fill="none" stroke-opacity="0.35" />
+                      <rect x="287" y="216" width="26" height="13" fill="none" stroke-opacity="0.35" />
+                      <rect x="287" y="237" width="26" height="13" fill="none" stroke-opacity="0.35" />
+                      <rect x="287" y="258" width="26" height="13" fill="none" stroke-opacity="0.35" />
+                      <rect x="287" y="279" width="26" height="13" fill="none" stroke-opacity="0.35" />
+                    </g>
+
+                    <!-- Minimalist Geometric Clavicles -->
+                    <g stroke="#0E0E0E" stroke-width="2" stroke-linecap="round" stroke-opacity="0.72">
+                      <path d="M290 104 Q228 84 152 114" />
+                      <path d="M310 104 Q372 84 448 114" />
+                    </g>
+
+                    <!-- Geometric Ribcage / Thoracic Arc Contours -->
+                    <g stroke="#0E0E0E" stroke-width="1.3" stroke-opacity="0.62">
+                      <!-- Left Ribs -->
+                      <path d="M290 116 Q216 108 178 148" />
+                      <path d="M289 138 Q204 128 164 176" />
+                      <path d="M288 160 Q196 150 156 206" />
+                      <path d="M287 182 Q192 174 152 238" />
+                      <path d="M287 204 Q190 198 154 270" />
+                      <path d="M287 226 Q192 222 162 300" />
+                      <path d="M287 248 Q198 248 176 326" />
+                      <path d="M287 270 Q210 274 198 340" />
+                      <!-- Right Ribs -->
+                      <path d="M310 116 Q384 108 422 148" />
+                      <path d="M311 138 Q396 128 436 176" />
+                      <path d="M312 160 Q404 150 444 206" />
+                      <path d="M313 182 Q408 174 448 238" />
+                      <path d="M313 204 Q410 198 446 270" />
+                      <path d="M313 226 Q408 222 438 300" />
+                      <path d="M313 248 Q402 248 424 326" />
+                      <path d="M313 270 Q390 274 402 340" />
+                    </g>
+
+                    <!-- Golden-Amber Focal Calibration Brackets -->
+                    <g stroke="#DF9E23" stroke-width="1.8" fill="none">
+                      <path d="M126 112 L126 92 L146 92" />
+                      <path d="M474 112 L474 92 L454 92" />
+                      <path d="M126 338 L126 358 L146 358" />
+                      <path d="M474 338 L474 358 L454 358" />
+                    </g>
+
+                    <!-- Technical Readout -->
+                    <text x="136" y="382" fill="#0E0E0E" font-family="JetBrains Mono, monospace" font-size="10" letter-spacing="1.4" opacity="0.72">
+                      SLICE 042 / 124 · AXIAL
+                    </text>
+                    <text x="464" y="382" text-anchor="end" fill="#52524E" font-family="JetBrains Mono, monospace" font-size="9" letter-spacing="1">
+                      PRINT / WIREFRAME
+                    </text>
+                  </svg>
+                </div>
+
+                <!-- RIGHT LAYER: High-Contrast Dark-Film Diagnostic View -->
+                <div class="xray-layer-diagnostic">
+                  <canvas id="radDarkCanvas" class="xray-canvas"></canvas>
+                  <svg id="radDarkSvg" class="xray-svg" viewBox="0 0 600 450" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <!-- Concentric CT Gantry Aperture Rings (Luminous) -->
+                    <g stroke="#FAF9F7" stroke-opacity="0.22" stroke-width="0.9">
+                      <circle cx="300" cy="225" r="205" stroke-dasharray="2 6" />
+                      <circle cx="300" cy="225" r="175" />
+                      <circle cx="300" cy="225" r="142" stroke-opacity="0.4" stroke-dasharray="8 4" />
+                      <circle cx="300" cy="225" r="106" stroke-opacity="0.25" />
+                    </g>
+                    <g id="gantryTicksDark" stroke="#FAF9F7" stroke-opacity="0.42" stroke-width="1"></g>
+
+                    <!-- Collimator Crosshairs -->
+                    <g stroke="#FAF9F7" stroke-opacity="0.22" stroke-width="0.9" stroke-dasharray="4 4">
+                      <line x1="62" y1="225" x2="538" y2="225" />
+                      <line x1="300" y1="18" x2="300" y2="432" />
+                    </g>
+
+                    <!-- Luminous Central Spine / Trachea -->
+                    <g stroke="#FAF9F7" stroke-width="1.3" stroke-opacity="0.82">
+                      <line x1="300" y1="68" x2="300" y2="378" />
+                      <rect x="292" y="76" width="16" height="10" fill="#FAF9F7" fill-opacity="0.1" />
+                      <rect x="291" y="94" width="18" height="11" fill="#FAF9F7" fill-opacity="0.1" />
+                      <rect x="290" y="113" width="20" height="12" fill="#FAF9F7" fill-opacity="0.1" />
+                      <rect x="289" y="133" width="22" height="12" fill="#FAF9F7" fill-opacity="0.1" />
+                      <rect x="288" y="153" width="24" height="13" fill="#FAF9F7" fill-opacity="0.1" />
+                      <rect x="287" y="174" width="26" height="13" fill="#FAF9F7" fill-opacity="0.12" />
+                      <rect x="287" y="195" width="26" height="13" fill="#FAF9F7" fill-opacity="0.12" />
+                      <rect x="287" y="216" width="26" height="13" fill="#FAF9F7" fill-opacity="0.12" />
+                      <rect x="287" y="237" width="26" height="13" fill="#FAF9F7" fill-opacity="0.12" />
+                      <rect x="287" y="258" width="26" height="13" fill="#FAF9F7" fill-opacity="0.1" />
+                      <rect x="287" y="279" width="26" height="13" fill="#FAF9F7" fill-opacity="0.1" />
+                    </g>
+
+                    <!-- Luminous Clavicles -->
+                    <g stroke="#FAF9F7" stroke-width="2.6" stroke-linecap="round" stroke-opacity="0.92">
+                      <path d="M290 104 Q228 84 152 114" />
+                      <path d="M310 104 Q372 84 448 114" />
+                    </g>
+
+                    <!-- Luminous Thoracic / Rib Contours -->
+                    <g stroke="#FAF9F7" stroke-width="1.6" stroke-opacity="0.88">
+                      <path d="M290 116 Q216 108 178 148" />
+                      <path d="M289 138 Q204 128 164 176" />
+                      <path d="M288 160 Q196 150 156 206" />
+                      <path d="M287 182 Q192 174 152 238" />
+                      <path d="M287 204 Q190 198 154 270" />
+                      <path d="M287 226 Q192 222 162 300" />
+                      <path d="M287 248 Q198 248 176 326" />
+                      <path d="M287 270 Q210 274 198 340" />
+
+                      <path d="M310 116 Q384 108 422 148" />
+                      <path d="M311 138 Q396 128 436 176" />
+                      <path d="M312 160 Q404 150 444 206" />
+                      <path d="M313 182 Q408 174 448 238" />
+                      <path d="M313 204 Q410 198 446 270" />
+                      <path d="M313 226 Q408 222 438 300" />
+                      <path d="M313 248 Q402 248 424 326" />
+                      <path d="M313 270 Q390 274 402 340" />
+                    </g>
+
+                    <!-- Golden-Amber Diagnostic Caliper Measurement -->
+                    <g stroke="#DF9E23" stroke-width="1.6">
+                      <line x1="308" y1="262" x2="392" y2="262" />
+                      <line x1="308" y1="255" x2="308" y2="269" />
+                      <line x1="392" y1="255" x2="392" y2="269" />
+                      <circle cx="350" cy="198" r="7" fill="none" stroke-dasharray="2 2" />
+                      <line x1="357" y1="193" x2="386" y2="174" />
+                    </g>
+                    <text x="392" y="172" fill="#DF9E23" font-family="JetBrains Mono, monospace" font-size="9" letter-spacing="0.8">
+                      ROI · 4.0 MM
+                    </text>
+                    <text x="314" y="254" fill="#DF9E23" font-family="JetBrains Mono, monospace" font-size="8.5" letter-spacing="0.6">
+                      CTR 0.46
+                    </text>
+
+                    <!-- Focal Calibration Brackets -->
+                    <g stroke="#DF9E23" stroke-width="1.8" fill="none">
+                      <path d="M126 112 L126 92 L146 92" />
+                      <path d="M474 112 L474 92 L454 92" />
+                      <path d="M126 338 L126 358 L146 358" />
+                      <path d="M474 338 L474 358 L454 358" />
+                    </g>
+
+                    <!-- Technical Readout -->
+                    <text x="136" y="382" fill="#DF9E23" font-family="JetBrains Mono, monospace" font-size="10" letter-spacing="1.4">
+                      SLICE 042 / 124 · AXIAL
+                    </text>
+                    <text x="464" y="382" text-anchor="end" fill="#FAF9F7" opacity="0.72" font-family="JetBrains Mono, monospace" font-size="9" letter-spacing="1">
+                      DIAGNOSTIC FILM
+                    </text>
+                  </svg>
+                </div>
+
+                <!-- Draggable Golden-Amber Split Divider -->
+                <div class="xray-tri-top"></div>
+                <div class="xray-divider"></div>
+                <div class="xray-tri-bottom"></div>
+              </div>
+
+              <!-- Vertical Tick-Mark Ruler on Right Edge -->
+              <div class="xray-vertical-ruler hidden sm:block" aria-hidden="true"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. 4-COLUMN TURNAROUND STRIP -->
+      <div class="border-t border-b border-rule bg-surface">
+        <div class="max-w-[1280px] mx-auto px-4 sm:px-8 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-hairline">
+          <div class="py-6 pr-4 flex items-center gap-3">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0E0E0E" stroke-width="1.5" class="shrink-0" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="17" />
+              <line x1="3" y1="9" x2="21" y2="9" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <circle cx="8" cy="14" r="1" fill="#DF9E23" stroke="none" />
+              <circle cx="12" cy="14" r="1" fill="#0E0E0E" stroke="none" />
+              <circle cx="16" cy="14" r="1" fill="#0E0E0E" stroke="none" />
+            </svg>
+            <div class="font-sans font-semibold text-sm sm:text-base text-ink">Weekends included</div>
+          </div>
+          <div class="py-6 pl-4 lg:px-6">
+            <div class="font-mono text-[10px] uppercase tracking-wider text-muted mb-1">Report explanation</div>
+            <div class="font-sans font-bold text-xl sm:text-2xl text-ink tracking-tight">6–12 hrs</div>
+          </div>
+          <div class="py-6 pr-4 lg:px-6">
+            <div class="font-mono text-[10px] uppercase tracking-wider text-muted mb-1">Second opinion</div>
+            <div class="font-sans font-bold text-xl sm:text-2xl text-ink tracking-tight">Under 24 hrs</div>
+          </div>
+          <div class="py-6 pl-4 lg:pl-6">
+            <div class="font-mono text-[10px] uppercase tracking-wider text-muted mb-1">Complex reviews</div>
+            <div class="font-sans font-bold text-xl sm:text-2xl text-ink tracking-tight">24–36 hrs</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         5. EXACT PHP PRICING LEDGER
+    ========================================================== -->
+    <section id="fees" class="border-b border-hairline bg-paper">
+      <div class="max-w-[1280px] mx-auto px-4 sm:px-8 py-16 sm:py-24">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
+          <div>
+            <div class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted mb-2">
+              02 / Service Fees
+            </div>
+            <h2 class="font-sans font-bold text-3xl sm:text-4xl tracking-[-0.025em] text-ink">
+              Transparent per-study pricing.
+            </h2>
+          </div>
+
+          <div class="inline-flex items-center gap-2.5 border border-rule bg-surface px-3.5 py-2 font-mono text-[11px] text-ink">
+            <span class="w-2 h-2 bg-amber-signal inline-block"></span>
+            <span>Daily slots remaining: <strong>4 of 5</strong> · Next TAT: Under 24 hrs</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16">
+          <!-- TIER 1 LEDGER -->
+          <div>
+            <div class="flex items-baseline justify-between pb-3 border-b-2 border-ink">
+              <div>
+                <h3 class="font-sans font-bold text-lg sm:text-xl text-ink">Tier 1 — Report Interpretation</h3>
+                <p class="text-xs sm:text-sm text-muted mt-0.5">Plain-language PDF summary of your written report</p>
+              </div>
+              <span class="font-mono text-[11px] uppercase tracking-wider text-ink shrink-0 ml-3">6–12 hrs</span>
+            </div>
+
+            <div class="divide-y divide-hairline border-b border-hairline">
+              <button type="button" onclick="openIntake('tier1', 't1-xray')" class="ledger-row w-full py-4 flex items-center justify-between text-left group">
+                <span class="text-sm sm:text-base font-medium text-ink">X-ray report</span>
+                <span class="flex items-center gap-3">
+                  <span class="font-mono text-base font-semibold text-ink">₱50</span>
+                  <span class="font-mono text-xs text-muted group-hover:text-amber-signal">↗</span>
+                </span>
+              </button>
+              <button type="button" onclick="openIntake('tier1', 't1-us')" class="ledger-row w-full py-4 flex items-center justify-between text-left group">
+                <span class="text-sm sm:text-base font-medium text-ink">Ultrasound report</span>
+                <span class="flex items-center gap-3">
+                  <span class="font-mono text-base font-semibold text-ink">₱100</span>
+                  <span class="font-mono text-xs text-muted group-hover:text-amber-signal">↗</span>
+                </span>
+              </button>
+              <button type="button" onclick="openIntake('tier1', 't1-mammo')" class="ledger-row w-full py-4 flex items-center justify-between text-left group">
+                <span class="text-sm sm:text-base font-medium text-ink">Mammogram report</span>
+                <span class="flex items-center gap-3">
+                  <span class="font-mono text-base font-semibold text-ink">₱100</span>
+                  <span class="font-mono text-xs text-muted group-hover:text-amber-signal">↗</span>
+                </span>
+              </button>
+              <button type="button" onclick="openIntake('tier1', 't1-ct')" class="ledger-row w-full py-4 flex items-center justify-between text-left group">
+                <span class="text-sm sm:text-base font-medium text-ink">Single CT/MRI report</span>
+                <span class="flex items-center gap-3">
+                  <span class="font-mono text-base font-semibold text-ink">₱400</span>
+                  <span class="font-mono text-xs text-muted group-hover:text-amber-signal">↗</span>
+                </span>
+              </button>
+              <button type="button" onclick="openIntake('tier1', 't1-complex')" class="ledger-row w-full py-4 flex items-center justify-between text-left group">
+                <span class="text-sm sm:text-base font-medium text-ink">Multi-region/complex report</span>
+                <span class="flex items-center gap-3">
+                  <span class="font-mono text-base font-semibold text-ink">₱600</span>
+                  <span class="font-mono text-xs text-muted group-hover:text-amber-signal">↗</span>
+                </span>
+              </button>
+            </div>
+            <p class="mt-3 font-mono text-[11px] text-muted">
+              Click any row to start intake · Reviewing physician identity appears on the delivered PDF.
+            </p>
+          </div>
+
+          <!-- TIER 2 LEDGER -->
+          <div>
+            <div class="flex items-baseline justify-between pb-3 border-b-2 border-ink">
+              <div>
+                <h3 class="font-sans font-bold text-lg sm:text-xl text-ink">Tier 2 — Full Second Opinion</h3>
+                <p class="text-xs sm:text-sm text-muted mt-0.5">Independent DICOM image review from your CD / scans</p>
+              </div>
+              <span class="font-mono text-[11px] uppercase tracking-wider text-ink shrink-0 ml-3">&lt;24 hrs</span>
+            </div>
+
+            <div class="divide-y divide-hairline border-b border-hairline">
+              <button type="button" onclick="openIntake('tier2', 't2-xray')" class="ledger-row w-full py-4 flex items-center justify-between text-left group">
+                <span class="text-sm sm:text-base font-medium text-ink">X-ray images</span>
+                <span class="flex items-center gap-3">
+                  <span class="font-mono text-base font-semibold text-ink">₱100</span>
+                  <span class="font-mono text-xs text-muted group-hover:text-amber-signal">↗</span>
+                </span>
+              </button>
+              <button type="button" onclick="openIntake('tier2', 't2-us')" class="ledger-row w-full py-4 flex items-center justify-between text-left group">
+                <span class="text-sm sm:text-base font-medium text-ink">Ultrasound images</span>
+                <span class="flex items-center gap-3">
+                  <span class="font-mono text-base font-semibold text-ink">₱200</span>
+                  <span class="font-mono text-xs text-muted group-hover:text-amber-signal">↗</span>
+                </span>
+              </button>
+              <button type="button" onclick="openIntake('tier2', 't2-ct')" class="ledger-row w-full py-4 flex items-center justify-between text-left group">
+                <span class="text-sm sm:text-base font-medium text-ink">Single CT/MRI scan</span>
+                <span class="flex items-center gap-3">
+                  <span class="font-mono text-base font-semibold text-ink">₱750</span>
+                  <span class="font-mono text-xs text-muted group-hover:text-amber-signal">↗</span>
+                </span>
+              </button>
+              <button type="button" onclick="openIntake('tier2', 't2-complex')" class="ledger-row w-full py-4 flex items-center justify-between text-left group">
+                <div>
+                  <span class="text-sm sm:text-base font-medium text-ink block">Complex/contrast/multi-study</span>
+                  <span class="font-mono text-[10px] text-muted uppercase">24–36 hrs turnaround</span>
+                </div>
+                <span class="flex items-center gap-3">
+                  <span class="font-mono text-base font-semibold text-ink">₱1,000</span>
+                  <span class="font-mono text-xs text-muted group-hover:text-amber-signal">↗</span>
+                </span>
+              </button>
+            </div>
+            <p class="mt-3 font-mono text-[11px] text-muted">
+              Full physician credentials revealed only once assigned &amp; on signed PDF.
+            </p>
+          </div>
+        </div>
+
+        <!-- TIER 3 B2B CLINIC OVERFLOW -->
+        <div id="clinics" class="mt-16 border border-rule bg-surface p-6 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div class="max-w-2xl">
+            <div class="font-mono text-[10px] uppercase tracking-[0.16em] text-ink font-semibold mb-2 flex items-center gap-2">
+              <span class="w-2 h-2 bg-amber-signal inline-block"></span>
+              <span>Tier 3 — B2B Clinic Overflow · Custom SLA</span>
+            </div>
+            <h3 class="font-sans font-bold text-2xl sm:text-3xl tracking-[-0.02em] text-ink">
+              Overflow reading for clinics &amp; diagnostic centers.
+            </h3>
+            <p class="text-sm sm:text-base text-muted mt-2 leading-relaxed">
+              Offload peak reading volume, vacation relief, and weekend backlogs. Priced <strong class="text-ink font-medium">per read (negotiable)</strong> based on modality mix, monthly volume, and agreed SLA windows.
+            </p>
+          </div>
+          <button
+            type="button"
+            onclick="openB2BModal()"
+            class="px-6 py-3.5 bg-transparent border border-ink text-ink text-sm font-medium hover:bg-ink hover:text-paper transition-colors shrink-0 inline-flex items-center justify-center gap-2"
+          >
+            <span>Request B2B Rate Card</span>
+            <span class="font-mono text-xs">↗</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         6. HOW IT WORKS & AI TRANSPARENCY STRIP
+    ========================================================== -->
+    <section id="how-it-works" class="border-b border-hairline bg-surface">
+      <div class="max-w-[1280px] mx-auto px-4 sm:px-8 py-16 sm:py-24 space-y-16">
+        <div>
+          <div class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted mb-2">
+            03 / How It Works &amp; Anonymous-First Routing
+          </div>
+          <h2 class="font-sans font-bold text-3xl sm:text-4xl tracking-[-0.025em] text-ink max-w-2xl">
+            Structured review without public doctor profiles.
+          </h2>
+
+          <div class="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-b border-rule divide-y sm:divide-y-0 sm:divide-x divide-hairline">
+            <div class="py-7 sm:pr-6">
+              <div class="font-mono text-[11px] font-semibold text-amber-signal uppercase tracking-wider mb-2">01 / Upload</div>
+              <h3 class="font-sans font-bold text-base text-ink mb-2">Choose tier &amp; files</h3>
+              <p class="text-sm text-muted leading-relaxed">
+                Select Tier 1 or Tier 2 and upload your written PDF report or drop your zipped hospital CD into our blind Dropbox File Request link.
+              </p>
+            </div>
+            <div class="py-7 sm:px-6">
+              <div class="font-mono text-[11px] font-semibold text-amber-signal uppercase tracking-wider mb-2">02 / Verify</div>
+              <h3 class="font-sans font-bold text-base text-ink mb-2">TAT clock starts</h3>
+              <p class="text-sm text-muted leading-relaxed">
+                Studies are verified locally on a dedicated Horos workstation. Your turnaround clock starts only after readable files and payment are confirmed.
+              </p>
+            </div>
+            <div class="py-7 sm:px-6">
+              <div class="font-mono text-[11px] font-semibold text-amber-signal uppercase tracking-wider mb-2">03 / Assign</div>
+              <h3 class="font-sans font-bold text-base text-ink mb-2">Anonymous-first routing</h3>
+              <p class="text-sm text-muted leading-relaxed">
+                No public headshots or bios. Tier 1 reveals physician identity on the delivered PDF; Tier 2 reveals full credentials upon case assignment.
+              </p>
+            </div>
+            <div class="py-7 sm:pl-6">
+              <div class="font-mono text-[11px] font-semibold text-amber-signal uppercase tracking-wider mb-2">04 / Deliver</div>
+              <h3 class="font-sans font-bold text-base text-ink mb-2">Private PDF link</h3>
+              <p class="text-sm text-muted leading-relaxed">
+                Receive your signed PDF via private tracking link (15-min signed URL). Raw DICOM zips are deleted after delivery and PDFs purged after 30 days.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3-Column AI Transparency Strip -->
+        <div>
+          <div class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted mb-2">
+            AI Transparency &amp; Human Oversight
+          </div>
+          <h3 class="font-sans font-bold text-2xl sm:text-3xl tracking-[-0.02em] text-ink">
+            AI-assisted workflow. Strictly human-signed reports.
+          </h3>
+
+          <div class="mt-8 grid grid-cols-1 md:grid-cols-3 border-t border-b border-hairline divide-y md:divide-y-0 md:divide-x divide-hairline">
+            <div class="py-6 md:pr-8">
+              <div class="font-mono text-[11px] font-semibold text-ink uppercase tracking-wider mb-2">01 · Where AI Assists</div>
+              <p class="text-sm text-muted leading-relaxed">
+                Automated de-identification checks, structured formatting, and plain-language drafting support to speed up Tier 1 clarity.
+              </p>
+            </div>
+            <div class="py-6 md:px-8">
+              <div class="font-mono text-[11px] font-semibold text-ink uppercase tracking-wider mb-2">02 · Human Oversight</div>
+              <p class="text-sm text-muted leading-relaxed">
+                100% of diagnostic image interpretation, clinical judgment, and final report sign-off stay exclusively with a PRC-licensed consultant radiologist.
+              </p>
+            </div>
+            <div class="py-6 md:pl-8">
+              <div class="font-mono text-[11px] font-semibold text-ink uppercase tracking-wider mb-2">03 · Privacy Protection</div>
+              <p class="text-sm text-muted leading-relaxed">
+                Names, birthdates, and hospital IDs are stripped prior to any drafting support. Uploaded files are permanently auto-deleted after 30 days.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         7. DICOM CD ZIPPING GUIDE
+    ========================================================== -->
+    <section id="dicom-guide" class="border-b border-hairline bg-paper">
+      <div class="max-w-[1280px] mx-auto px-4 sm:px-8 py-16 sm:py-24">
+        <div class="max-w-3xl mb-10">
+          <div class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted mb-2">
+            04 / DICOM CD Zipping Guide
+          </div>
+          <h2 class="font-sans font-bold text-3xl sm:text-4xl tracking-[-0.025em] text-ink">
+            How to zip and upload your hospital CD.
+          </h2>
+          <p class="text-sm sm:text-base text-muted mt-3 leading-relaxed">
+            No viewer software or Dropbox account required. Compress your study folder into a single <code class="font-mono text-ink">.zip</code> file and drop it into our isolated, blind upload link.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 border border-rule bg-surface divide-y md:divide-y-0 md:divide-x divide-hairline">
+          <div class="p-6">
+            <div class="font-mono text-[11px] font-semibold text-amber-signal mb-2">STEP 01</div>
+            <h3 class="font-sans font-bold text-base text-ink mb-2">Insert CD or USB</h3>
+            <p class="text-sm text-muted leading-relaxed">Open the hospital disc on your computer and locate the folder named <code class="font-mono text-ink">DICOM</code> or <code class="font-mono text-ink">IMAGES</code>.</p>
+          </div>
+          <div class="p-6">
+            <div class="font-mono text-[11px] font-semibold text-amber-signal mb-2">STEP 02</div>
+            <h3 class="font-sans font-bold text-base text-ink mb-2">Copy entire folder</h3>
+            <p class="text-sm text-muted leading-relaxed">Copy the complete folder onto your Desktop so no slices or series are left behind.</p>
+          </div>
+          <div class="p-6">
+            <div class="font-mono text-[11px] font-semibold text-amber-signal mb-2">STEP 03</div>
+            <h3 class="font-sans font-bold text-base text-ink mb-2">Compress to .ZIP</h3>
+            <p class="text-sm text-muted leading-relaxed"><strong>Windows:</strong> Right-click → Compress to ZIP file.<br /><strong>Mac:</strong> Right-click → Compress.</p>
+          </div>
+          <div class="p-6">
+            <div class="font-mono text-[11px] font-semibold text-amber-signal mb-2">STEP 04</div>
+            <h3 class="font-sans font-bold text-base text-ink mb-2">Rename &amp; Upload</h3>
+            <p class="text-sm text-muted leading-relaxed">Rename as <code class="font-mono text-ink">LASTNAME_MODALITY_DATE.zip</code> (e.g., <code class="font-mono text-ink">CRUZ_CTCHEST_20261218.zip</code>) and upload below.</p>
+          </div>
+        </div>
+
+        <div class="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-hairline bg-surface p-5">
+          <div class="font-mono text-xs text-muted">
+            <strong class="text-ink">2 GB max per file</strong> · No Dropbox account required · Isolated blind uploads (other patients cannot see your files).
+          </div>
+          <a
+            id="dropboxGuideBtn"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="px-5 py-3 bg-ink text-paper text-sm font-medium hover:bg-ink/85 transition-colors inline-flex items-center justify-center gap-2 shrink-0"
+          >
+            <span>Open Blind DICOM Upload Link</span>
+            <span class="font-mono text-xs">↗</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         8. 10-QUESTION EXPANDABLE FAQ ACCORDION
+    ========================================================== -->
+    <section id="faq" class="border-b border-rule bg-surface">
+      <div class="max-w-4xl mx-auto px-4 sm:px-8 py-16 sm:py-24">
+        <div class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted mb-2">
+          05 / Frequently Asked Questions
+        </div>
+        <h2 class="font-sans font-bold text-3xl sm:text-4xl tracking-[-0.025em] text-ink mb-10">
+          Common questions.
+        </h2>
+
+        <div class="divide-y divide-hairline border-t border-b border-hairline">
+          <details class="py-5">
+            <summary class="flex items-center justify-between cursor-pointer list-none gap-4">
+              <span class="font-sans font-semibold text-base text-ink">1. When does the turnaround clock start?</span>
+              <span class="faq-plus font-mono text-xl text-ink transition-transform duration-200 leading-none">+</span>
+            </summary>
+            <p class="mt-3 text-sm text-muted leading-relaxed pr-8">
+              Your turnaround clock starts only after both (a) payment confirmation and (b) verification in Horos that your uploaded report or DICOM files are complete and readable. If a file is corrupted or incomplete, the clock pauses until a replacement is provided.
+            </p>
+          </details>
+
+          <details class="py-5">
+            <summary class="flex items-center justify-between cursor-pointer list-none gap-4">
+              <span class="font-sans font-semibold text-base text-ink">2. How do I zip a hospital CD?</span>
+              <span class="faq-plus font-mono text-xl text-ink transition-transform duration-200 leading-none">+</span>
+            </summary>
+            <p class="mt-3 text-sm text-muted leading-relaxed pr-8">
+              Copy the entire <code class="font-mono text-ink">DICOM</code> or <code class="font-mono text-ink">IMAGES</code> folder from your hospital CD to your computer. Right-click the folder and select <strong>Compress to ZIP file</strong> (Windows) or <strong>Compress</strong> (Mac). Upload that single <code class="font-mono text-ink">.zip</code> file via our blind Dropbox File Request link.
+            </p>
+          </details>
+
+          <details class="py-5">
+            <summary class="flex items-center justify-between cursor-pointer list-none gap-4">
+              <span class="font-sans font-semibold text-base text-ink">3. What if my zipped study is larger than 2 GB?</span>
+              <span class="faq-plus font-mono text-xl text-ink transition-transform duration-200 leading-none">+</span>
+            </summary>
+            <p class="mt-3 text-sm text-muted leading-relaxed pr-8">
+              Most routine CT and MRI studies fit comfortably under 2 GB. If you have a multi-phase CT or large study over 2 GB, submit your intake request and mention the file size—we will provide a one-time alternative upload link.
+            </p>
+          </details>
+
+          <details class="py-5">
+            <summary class="flex items-center justify-between cursor-pointer list-none gap-4">
+              <span class="font-sans font-semibold text-base text-ink">4. When and how do I pay?</span>
+              <span class="faq-plus font-mono text-xl text-ink transition-transform duration-200 leading-none">+</span>
+            </summary>
+            <p class="mt-3 text-sm text-muted leading-relaxed pr-8">
+              We accept <strong>QR Ph (default)</strong>, GCash, Maya, and credit/debit cards. Payment is finalized only after acceptance and file-completeness review, so you never pay blindly for unreadable files.
+            </p>
+          </details>
+
+          <details class="py-5">
+            <summary class="flex items-center justify-between cursor-pointer list-none gap-4">
+              <span class="font-sans font-semibold text-base text-ink">5. How is my data protected under RA 10173?</span>
+              <span class="faq-plus font-mono text-xl text-ink transition-transform duration-200 leading-none">+</span>
+            </summary>
+            <p class="mt-3 text-sm text-muted leading-relaxed pr-8">
+              Uploads use a blind, isolated Dropbox File Request link so no other patient can see your files. Case tracking requires both Case ID and email under Row-Level Security (RLS). Delivered PDFs use temporary 15-minute signed URLs, raw DICOM zips are deleted after delivery, and stored PDFs are permanently auto-deleted after 30 days.
+            </p>
+          </details>
+
+          <details class="py-5">
+            <summary class="flex items-center justify-between cursor-pointer list-none gap-4">
+              <span class="font-sans font-semibold text-base text-ink">6. What if I am located outside the Philippines?</span>
+              <span class="faq-plus font-mono text-xl text-ink transition-transform duration-200 leading-none">+</span>
+            </summary>
+            <p class="mt-3 text-sm text-muted leading-relaxed pr-8">
+              Formal signed diagnostic second opinions are strictly limited to <strong>Philippine-based patients</strong> in accordance with PRC licensure scope. Overseas inquiries are accepted strictly for <strong>non-diagnostic educational report explanations</strong> to help you prepare questions for your local doctor.
+            </p>
+          </details>
+
+          <details class="py-5">
+            <summary class="flex items-center justify-between cursor-pointer list-none gap-4">
+              <span class="font-sans font-semibold text-base text-ink">7. Which imaging modalities are supported?</span>
+              <span class="faq-plus font-mono text-xl text-ink transition-transform duration-200 leading-none">+</span>
+            </summary>
+            <p class="mt-3 text-sm text-muted leading-relaxed pr-8">
+              RadClear PH supports <strong>X-Ray, Ultrasound, Mammography, CT Scan, and MRI</strong> studies. Including prior reports or comparison studies improves diagnostic context.
+            </p>
+          </details>
+
+          <details class="py-5">
+            <summary class="flex items-center justify-between cursor-pointer list-none gap-4">
+              <span class="font-sans font-semibold text-base text-ink">8. Can I use RadClear PH for an emergency?</span>
+              <span class="faq-plus font-mono text-xl text-ink transition-transform duration-200 leading-none">+</span>
+            </summary>
+            <p class="mt-3 text-sm text-muted leading-relaxed pr-8">
+              No. RadClear PH is a non-emergent, asynchronous review service. If you have chest pain, stroke symptoms, severe trauma, or acute shortness of breath, go immediately to the nearest Emergency Room.
+            </p>
+          </details>
+
+          <details class="py-5">
+            <summary class="flex items-center justify-between cursor-pointer list-none gap-4">
+              <span class="font-sans font-semibold text-base text-ink">9. How is AI used and who signs off on my report?</span>
+              <span class="faq-plus font-mono text-xl text-ink transition-transform duration-200 leading-none">+</span>
+            </summary>
+            <p class="mt-3 text-sm text-muted leading-relaxed pr-8">
+              AI-assisted tools are used strictly for de-identification checks, formatting, and plain-language drafting support after stripping personal identifiers. 100% of diagnostic image interpretation and final sign-off are performed exclusively by a PRC-licensed consultant radiologist.
+            </p>
+          </details>
+
+          <details class="py-5">
+            <summary class="flex items-center justify-between cursor-pointer list-none gap-4">
+              <span class="font-sans font-semibold text-base text-ink">10. Does a second opinion replace my attending physician?</span>
+              <span class="faq-plus font-mono text-xl text-ink transition-transform duration-200 leading-none">+</span>
+            </summary>
+            <p class="mt-3 text-sm text-muted leading-relaxed pr-8">
+              No. Imaging findings must always be correlated with your physical exam, symptoms, and lab results. Always bring your RadClear PH report back to your attending physician to guide treatment decisions.
+            </p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       9. 4-COLUMN LEGAL FOOTER (STRICTLY ANONYMIZED)
+  ========================================================== -->
+  <footer class="bg-paper">
+    <div class="max-w-[1280px] mx-auto px-4 sm:px-8 py-14 sm:py-16">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8 border-b border-hairline">
+        <span class="font-sans font-semibold tracking-[0.28em] text-base text-ink">
+          RADCLEAR <span class="font-mono text-[10px] tracking-widest text-muted">PH</span>
+        </span>
+        <span class="font-mono text-[11px] text-muted">
+          support@radclear.ph · Online Radiology in the Philippines
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 py-10 border-b border-hairline text-xs leading-relaxed text-muted">
+        <div>
+          <h4 class="font-mono text-[10px] uppercase tracking-[0.14em] text-ink font-semibold mb-2">
+            Medical Scope
+          </h4>
+          <p>
+            RadClear PH provides independent educational report interpretations and radiology second opinions. Services do not constitute primary medical care, a formal treating relationship, or emergency medical advice. For urgent symptoms, proceed immediately to the nearest emergency department.
+          </p>
+        </div>
+        <div>
+          <h4 class="font-mono text-[10px] uppercase tracking-[0.14em] text-ink font-semibold mb-2">
+            RA 10173 Privacy &amp; Auto-Deletion
+          </h4>
+          <p>
+            Aligned with the Philippine Data Privacy Act of 2012 (RA 10173), uploaded files are processed strictly for delivering your requested service, encrypted in transit and at rest, and permanently deleted 30 days after report delivery.
+          </p>
+        </div>
+        <div>
+          <h4 class="font-mono text-[10px] uppercase tracking-[0.14em] text-ink font-semibold mb-2">
+            Turnaround &amp; Refund Policy
+          </h4>
+          <p>
+            Stated turnaround windows begin only upon payment confirmation and verified readable files. If usable files cannot be provided within 7 days, or if a study falls outside scope, a refund is issued less payment-gateway fees.
+          </p>
+        </div>
+        <div>
+          <h4 class="font-mono text-[10px] uppercase tracking-[0.14em] text-ink font-semibold mb-2">
+            AI-Assisted Processing Notice
+          </h4>
+          <p>
+            De-identified text may be assisted by AI drafting and formatting tools solely for workflow efficiency. Patient identifiers are stripped prior to processing, files are never used to train external models, and every report is signed by a PRC-licensed radiologist.
+          </p>
+        </div>
+      </div>
+
+      <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 font-mono text-[11px] text-muted">
+        <span>© 2026 RadClear PH. All rights reserved.</span>
+        <span>Anonymous-First Routing · PRC-Licensed Consultant Review</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =========================================================
+       11A. DESKTOP SLIDE-OVER INTAKE DRAWER (>= 768px)
+  ========================================================== -->
+  <div id="desktopDrawerBackdrop" class="panel-backdrop hidden md:block fixed inset-0 z-50 bg-ink/35" onclick="closeIntake()"></div>
+  <aside id="desktopDrawer" class="drawer-sheet hidden md:flex fixed top-0 right-0 z-50 h-full w-full max-w-[540px] bg-surface border-l border-rule flex-col">
+    <div class="px-6 py-5 border-b border-hairline flex items-center justify-between shrink-0">
+      <div>
+        <div class="font-mono text-[10px] uppercase tracking-[0.14em] text-ink font-semibold flex items-center gap-2">
+          <span>Case Intake &amp; Submission</span>
+          <span id="deskModePill" class="border border-hairline bg-paper px-1.5 py-0.5 text-[9px] text-muted">DEMO MODE</span>
+        </div>
+        <div class="font-mono text-[9px] text-muted mt-1">
+          [01 SERVICE] · [02 CONTACT &amp; UPLOAD] · [03 CONSENT] · [04 PAYMENT]
+        </div>
+      </div>
+      <button type="button" onclick="closeIntake()" class="w-8 h-8 border border-rule text-ink hover:bg-tint flex items-center justify-center font-mono text-sm" aria-label="Close drawer">✕</button>
+    </div>
+
+    <div id="desktopDrawerBody" class="flex-1 overflow-y-auto px-6 py-6 space-y-6">
+      <!-- 01. Service & Modality -->
+      <div class="space-y-3">
+        <div class="font-mono text-[10px] uppercase tracking-[0.14em] text-muted font-semibold">01 / Service &amp; Modality</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="deskTier1Btn" onclick="setIntakeTier('tier1')" class="px-3 py-2.5 border text-left text-xs font-medium transition-colors">
+            <div class="font-bold">Tier 1</div>
+            <div class="text-[11px] opacity-80">Report Summary</div>
+          </button>
+          <button type="button" id="deskTier2Btn" onclick="setIntakeTier('tier2')" class="px-3 py-2.5 border text-left text-xs font-medium transition-colors">
+            <div class="font-bold">Tier 2</div>
+            <div class="text-[11px] opacity-80">Second Opinion</div>
+          </button>
+        </div>
+        <div id="deskModalityPills" class="flex flex-wrap gap-2 pt-1"></div>
+        <div class="font-mono text-[11px] text-muted pt-1">
+          Selected: <strong id="deskSummaryText" class="text-ink"></strong>
+        </div>
+      </div>
+
+      <!-- 02. Patient Contact & File Upload -->
+      <div class="space-y-3 pt-4 border-t border-hairline">
+        <div class="font-mono text-[10px] uppercase tracking-[0.14em] text-muted font-semibold">02 / Contact &amp; File Upload</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-mono text-[10px] uppercase text-muted mb-1">Patient Email (Required) *</label>
+            <input id="deskEmail" type="email" required placeholder="you@email.com" class="w-full px-3 py-2 border border-hairline bg-paper text-sm text-ink focus:outline-none focus:border-ink" />
+          </div>
+          <div>
+            <label class="block font-mono text-[10px] uppercase text-muted mb-1">Mobile (Optional)</label>
+            <input id="deskMobile" type="tel" placeholder="09XX XXX XXXX" class="w-full px-3 py-2 border border-hairline bg-paper text-sm text-ink focus:outline-none focus:border-ink" />
+          </div>
+        </div>
+
+        <div class="pt-1 flex items-center justify-between gap-2">
+          <a id="deskDropboxBtn" href="#" target="_blank" rel="noopener noreferrer" class="font-mono text-[11px] text-ink underline underline-offset-2 hover:text-amber-signal">
+            Open Blind Dropbox File Request ↗
+          </a>
+          <button type="button" onclick="simulateFileUpload()" class="font-mono text-[10px] text-muted underline underline-offset-2 hover:text-ink">
+            Simulate DICOM.zip
+          </button>
+        </div>
+
+        <input id="deskZipRef" type="text" placeholder="Uploaded zip filename (e.g., CRUZ_CTCHEST_20261218.zip)" class="w-full px-3 py-2 border border-hairline bg-paper font-mono text-xs text-ink focus:outline-none focus:border-ink" />
+
+        <label class="block border border-dashed border-ink/45 bg-paper p-4 text-center cursor-pointer hover:border-amber-signal transition-colors">
+          <input type="file" class="hidden" onchange="handleRealFile(this)" accept=".zip,.pdf,.jpg,.jpeg,.png,.dcm" />
+          <div class="text-xs font-medium text-ink">Or select local PDF / DICOM .zip to preview meter</div>
+          <div class="font-mono text-[10px] text-muted mt-0.5">Max 2 GB via Dropbox File Request</div>
+        </label>
+
+        <div id="deskUploadCard" class="hidden border border-hairline bg-paper p-3 space-y-2">
+          <div class="flex items-center justify-between font-mono text-[11px]">
+            <span id="deskFileName" class="text-ink truncate pr-2">Patient_Chest_CT_Scan_DICOM.zip</span>
+            <span id="deskFilePct" class="text-amber-signal font-semibold">70%</span>
+          </div>
+          <div id="deskSliceMeter" class="slice-meter"></div>
+          <div id="deskFileMeta" class="font-mono text-[10px] text-muted">184.2 MB · Validated DICOM structure · 124 slices</div>
+        </div>
+      </div>
+
+      <!-- 03. Consent Checkboxes -->
+      <div class="space-y-3 pt-4 border-t border-hairline">
+        <div class="font-mono text-[10px] uppercase tracking-[0.14em] text-muted font-semibold">03 / Consent &amp; Legal (RA 10173)</div>
+        <label class="flex items-start gap-2.5 text-xs text-muted leading-relaxed cursor-pointer">
+          <input id="deskConsent1" type="checkbox" class="mt-0.5 accent-[#0E0E0E]" />
+          <span>I consent to encrypted processing, de-identification prior to assignment, and 30-day auto-deletion under the Data Privacy Act of 2012 (RA 10173).</span>
+        </label>
+        <label class="flex items-start gap-2.5 text-xs text-muted leading-relaxed cursor-pointer">
+          <input id="deskConsent2" type="checkbox" class="mt-0.5 accent-[#0E0E0E]" />
+          <span>I acknowledge the AI-assisted workflow disclosure and understand this is an independent review with human radiologist sign-off, not an emergency consultation.</span>
+        </label>
+      </div>
+
+      <!-- 04. Payment Method -->
+      <div class="space-y-3 pt-4 border-t border-hairline">
+        <div class="flex items-center justify-between">
+          <div class="font-mono text-[10px] uppercase tracking-[0.14em] text-muted font-semibold">04 / Payment Method</div>
+          <span class="font-mono text-[10px] text-ink font-medium">QR Ph · Low-fee default</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <button type="button" onclick="setPaymentMethod('QR Ph')" data-pay="QR Ph" class="pay-opt px-3 py-2 border border-ink bg-paper font-medium text-ink text-left">QR Ph (Default)</button>
+          <button type="button" onclick="setPaymentMethod('GCash')" data-pay="GCash" class="pay-opt px-3 py-2 border border-hairline bg-surface text-muted text-left">GCash</button>
+          <button type="button" onclick="setPaymentMethod('Maya')" data-pay="Maya" class="pay-opt px-3 py-2 border border-hairline bg-surface text-muted text-left">Maya</button>
+          <button type="button" onclick="setPaymentMethod('Card')" data-pay="Card" class="pay-opt px-3 py-2 border border-hairline bg-surface text-muted text-left">Credit / Debit Card</button>
+        </div>
+
+        <div id="deskQrBox" class="border border-hairline bg-paper p-3.5 flex items-center gap-4">
+          <svg width="68" height="68" viewBox="0 0 72 72" fill="none" class="shrink-0 bg-white p-1 border border-hairline" aria-label="Sample QR Ph Code">
+            <rect x="4" y="4" width="20" height="20" stroke="#0E0E0E" stroke-width="3" />
+            <rect x="10" y="10" width="8" height="8" fill="#0E0E0E" />
+            <rect x="48" y="4" width="20" height="20" stroke="#0E0E0E" stroke-width="3" />
+            <rect x="54" y="10" width="8" height="8" fill="#0E0E0E" />
+            <rect x="4" y="48" width="20" height="20" stroke="#0E0E0E" stroke-width="3" />
+            <rect x="10" y="54" width="8" height="8" fill="#0E0E0E" />
+            <rect x="30" y="8" width="6" height="6" fill="#0E0E0E" />
+            <rect x="38" y="16" width="6" height="6" fill="#DF9E23" />
+            <rect x="30" y="28" width="12" height="12" fill="#0E0E0E" />
+            <rect x="48" y="34" width="6" height="6" fill="#0E0E0E" />
+            <rect x="58" y="42" width="6" height="6" fill="#0E0E0E" />
+            <rect x="32" y="48" width="6" height="6" fill="#0E0E0E" />
+            <rect x="44" y="52" width="12" height="6" fill="#0E0E0E" />
+            <rect x="60" y="56" width="6" height="10" fill="#0E0E0E" />
+            <rect x="8" y="32" width="14" height="6" fill="#0E0E0E" />
+          </svg>
+          <div class="text-xs leading-relaxed">
+            <div class="font-bold text-ink">Scan with any PH bank or e-wallet</div>
+            <div class="font-mono text-[10px] text-muted mt-0.5">GCash · Maya · BDO · BPI · UnionBank</div>
+            <div id="deskQrAmount" class="font-mono text-xs font-semibold text-ink mt-1">TOTAL: ₱750.00</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="deskError" class="hidden border border-ink bg-tint px-3.5 py-2.5 text-xs text-ink font-medium"></div>
+    </div>
+
+    <div id="desktopDrawerFooter" class="px-6 py-4 border-t border-hairline bg-paper shrink-0">
+      <button
+        type="button"
+        id="deskSubmitBtn"
+        onclick="submitCase('desktop')"
+        class="w-full py-3.5 bg-ink text-paper text-sm font-medium hover:bg-ink/85 transition-colors"
+      >
+        Submit Case &amp; Assign Radiologist (₱750) →
+      </button>
+      <div class="text-center font-mono text-[10px] text-muted mt-2">
+        Clock starts once payment &amp; readable files are confirmed.
+      </div>
+    </div>
+  </aside>
+
+  <!-- =========================================================
+       11B. MOBILE FULL-SCREEN 4-STEP RULER FLOW (< 768px)
+  ========================================================== -->
+  <div id="mobileFlow" class="hidden md:hidden fixed inset-0 z-50 bg-paper flex flex-col">
+    <div class="px-4 h-14 border-b border-rule flex items-center justify-between shrink-0">
+      <span class="font-sans font-semibold tracking-[0.22em] text-sm text-ink">RADCLEAR</span>
+      <button type="button" onclick="closeIntake()" class="font-mono text-xs text-ink underline underline-offset-2">Close ✕</button>
+    </div>
+
+    <div class="px-4 pt-4 pb-3 border-b border-hairline bg-surface shrink-0">
+      <div class="ruler-track">
+        <div id="mobRulerPointer" class="ruler-pointer" style="left: 12.5%;"></div>
+      </div>
+      <div class="flex items-center justify-between mt-2 font-mono text-[10px] uppercase tracking-wider text-muted">
+        <span id="mobStepLabel" class="text-ink font-semibold">Step 1 of 4</span>
+        <span id="mobStepName">Select Service</span>
+      </div>
+    </div>
+
+    <div class="flex-1 overflow-y-auto px-4 py-6">
+      <div id="mobStep1" class="space-y-4">
+        <h2 class="font-sans font-bold text-3xl text-ink tracking-tight">Choose service</h2>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="mobTier1Btn" onclick="setIntakeTier('tier1')" class="p-3 border text-left text-xs">
+            <div class="font-bold">Tier 1</div>
+            <div class="opacity-80">Report summary</div>
+          </button>
+          <button type="button" id="mobTier2Btn" onclick="setIntakeTier('tier2')" class="p-3 border text-left text-xs">
+            <div class="font-bold">Tier 2</div>
+            <div class="opacity-80">Second opinion</div>
+          </button>
+        </div>
+        <div id="mobModalityList" class="divide-y divide-hairline border-t border-b border-hairline"></div>
+      </div>
+
+      <div id="mobStep2" class="hidden space-y-4">
+        <h2 class="font-sans font-bold text-3xl text-ink tracking-tight">Contact &amp; upload</h2>
+        <div>
+          <label class="block font-mono text-[10px] uppercase text-muted mb-1">Patient Email *</label>
+          <input id="mobEmail" type="email" placeholder="you@email.com" class="w-full px-3 py-2.5 border border-hairline bg-surface text-sm text-ink focus:outline-none focus:border-ink" />
+        </div>
+        <div>
+          <label class="block font-mono text-[10px] uppercase text-muted mb-1">Mobile (Optional)</label>
+          <input id="mobMobile" type="tel" placeholder="09XX XXX XXXX" class="w-full px-3 py-2.5 border border-hairline bg-surface text-sm text-ink focus:outline-none focus:border-ink" />
+        </div>
+        <a id="mobDropboxBtn" href="#" target="_blank" rel="noopener noreferrer" class="block w-full py-3 border border-ink text-center text-xs font-medium text-ink">
+          Open Blind Dropbox File Request ↗
+        </a>
+        <div class="border border-hairline bg-surface p-4 space-y-3">
+          <div class="flex items-center justify-between font-mono text-sm font-semibold">
+            <span id="mobFileName" class="text-ink">Scans.zip</span>
+            <span id="mobFilePct" class="text-amber-signal">70%</span>
+          </div>
+          <div id="mobSliceMeter" class="slice-meter"></div>
+          <div class="flex items-center justify-between font-mono text-[11px] text-muted">
+            <span id="mobUploadStatus">Ready / Simulated</span>
+            <span class="underline cursor-pointer" onclick="simulateFileUpload()">Simulate</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="mobStep3" class="hidden space-y-4">
+        <h2 class="font-sans font-bold text-3xl text-ink tracking-tight">Privacy &amp; consent</h2>
+        <label class="flex items-start gap-3 p-4 border border-hairline bg-surface text-xs text-muted leading-relaxed">
+          <input id="mobConsent1" type="checkbox" class="mt-0.5 accent-[#0E0E0E]" />
+          <span>I consent to encrypted processing, de-identification, and 30-day auto-deletion under RA 10173 (Data Privacy Act of 2012).</span>
+        </label>
+        <label class="flex items-start gap-3 p-4 border border-hairline bg-surface text-xs text-muted leading-relaxed">
+          <input id="mobConsent2" type="checkbox" class="mt-0.5 accent-[#0E0E0E]" />
+          <span>I acknowledge the AI-assisted drafting disclosure and understand this is an independent review, not for medical emergencies.</span>
+        </label>
+      </div>
+
+      <div id="mobStep4" class="hidden space-y-5">
+        <h2 class="font-sans font-bold text-3xl text-ink tracking-tight">Review and pay</h2>
+        <div class="border-t border-b border-hairline py-4 flex items-end justify-between">
+          <div>
+            <div id="mobReviewTier" class="text-sm font-medium text-ink">Second opinion</div>
+            <div id="mobReviewModality" class="text-xs text-muted">Single CT/MRI</div>
+            <div id="mobReviewTat" class="font-mono text-[10px] text-muted mt-0.5">Under 24 hrs</div>
+          </div>
+          <div id="mobReviewPrice" class="font-sans font-bold text-3xl text-ink">₱750</div>
+        </div>
+
+        <div class="divide-y divide-hairline border-t border-b border-hairline">
+          <label class="flex items-center justify-between py-3 px-2 cursor-pointer">
+            <span class="flex items-center gap-3 text-sm font-medium text-ink">
+              <input type="radio" name="mobPay" value="QR Ph" checked onchange="setPaymentMethod('QR Ph')" class="accent-[#0E0E0E]" />
+              QR Ph
+            </span>
+            <span class="font-mono text-[10px] text-amber-signal font-semibold">Default</span>
+          </label>
+          <label class="flex items-center justify-between py-3 px-2 text-sm text-ink cursor-pointer">
+            <input type="radio" name="mobPay" value="GCash" onchange="setPaymentMethod('GCash')" class="accent-[#0E0E0E]" />
+            GCash
+          </label>
+          <label class="flex items-center justify-between py-3 px-2 text-sm text-ink cursor-pointer">
+            <input type="radio" name="mobPay" value="Maya" onchange="setPaymentMethod('Maya')" class="accent-[#0E0E0E]" />
+            Maya
+          </label>
+          <label class="flex items-center justify-between py-3 px-2 text-sm text-ink cursor-pointer">
+            <input type="radio" name="mobPay" value="Card" onchange="setPaymentMethod('Card')" class="accent-[#0E0E0E]" />
+            Credit or debit card
+          </label>
+        </div>
+
+        <div id="mobError" class="hidden border border-ink bg-tint px-3 py-2 text-xs text-ink"></div>
+      </div>
+
+      <div id="mobStepDone" class="hidden space-y-4 py-6">
+        <div class="font-mono text-[10px] uppercase tracking-[0.16em] text-amber-signal font-semibold">Case Submitted</div>
+        <h2 class="font-sans font-bold text-3xl text-ink">Reference Ready</h2>
+        <div class="border border-hairline bg-surface p-4 font-mono text-sm">
+          Case ID: <strong id="mobCaseId" class="text-ink"></strong>
+        </div>
+        <p class="text-sm text-muted leading-relaxed">
+          Use your Case ID and email in <strong>Track my case ↗</strong> to check live status and credential reveal.
+        </p>
+      </div>
+    </div>
+
+    <div id="mobFooter" class="px-4 py-4 border-t border-hairline bg-surface flex items-center gap-3 shrink-0">
+      <button type="button" id="mobBackBtn" onclick="mobPrev()" class="hidden px-4 py-3.5 border border-ink text-ink text-sm font-medium">Back</button>
+      <button type="button" id="mobNextBtn" onclick="mobNext()" class="flex-1 py-3.5 bg-ink text-paper text-sm font-medium">Continue →</button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       12. MODALS: SAMPLE PDF, B2B RATE CARD, TRACK MY CASE
+  ========================================================== -->
+  <div id="sampleModal" class="panel-backdrop fixed inset-0 z-50 bg-ink/40 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal('sampleModal')">
+    <div class="bg-surface border border-rule w-full max-w-3xl max-h-[88vh] flex flex-col">
+      <div class="px-6 py-4 border-b border-hairline flex items-center justify-between">
+        <div>
+          <div class="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">Anonymized Sample Outputs</div>
+          <div class="font-sans font-bold text-lg text-ink">Tier 1 &amp; Tier 2 Report Specimens</div>
+        </div>
+        <button type="button" onclick="closeModal('sampleModal')" class="w-8 h-8 border border-rule text-ink font-mono text-sm">✕</button>
+      </div>
+      <div class="p-6 overflow-y-auto space-y-6">
+        <!-- Tier 1 Specimen — Reveals Physician Identity ONLY Here -->
+        <article class="border border-hairline bg-paper p-5 sm:p-6">
+          <div class="flex items-center justify-between pb-3 border-b border-hairline font-mono text-[10px] uppercase text-muted">
+            <span>Tier 1 · Plain-Language Summary</span>
+            <span>6–12 hrs</span>
+          </div>
+          <h4 class="font-sans font-bold text-ink mt-4 mb-2">Chest X-Ray Report Explanation</h4>
+          <p class="font-serif text-base text-ink leading-relaxed">
+            “No pleural effusion or active parenchymal infiltrate is seen. The cardiothoracic ratio is within normal limits.”
+          </p>
+          <div class="amber-bracket mt-4 text-sm text-muted leading-relaxed">
+            <strong class="text-ink block font-sans">Plain language:</strong>
+            Your lungs look clear with no fluid buildup or active infection, and your heart size appears normal on this chest X-ray.
+          </div>
+          <div class="mt-4 pt-3 border-t border-hairline font-mono text-[10px] text-muted space-y-1">
+            <div class="text-ink font-semibold">Reviewed by: Terence Aaron Burgo, MD, FPCR, FCTMRISP</div>
+            <div>PRC-Licensed Medical Doctor · Certified Radiologist · Fellow, Philippine College of Radiology (FPCR) · Fellow, CT-MRI Society of the Philippines (FCTMRISP)</div>
+            <div>AI-assisted drafting · Human-signed</div>
+          </div>
+        </article>
+
+        <!-- Tier 2 Specimen — Anonymized until assigned -->
+        <article class="border border-hairline bg-paper p-5 sm:p-6">
+          <div class="flex items-center justify-between pb-3 border-b border-hairline font-mono text-[10px] uppercase text-muted">
+            <span>Tier 2 · Full Second Opinion</span>
+            <span>Under 24 hrs</span>
+          </div>
+          <h4 class="font-sans font-bold text-ink mt-4 mb-2">CT Scan of the Chest (Independent Review)</h4>
+          <p class="text-sm text-muted leading-relaxed">
+            <strong class="text-ink">Impression:</strong> Stable 4 mm subpleural nodule in the right lower lobe without suspicious spiculation or interval growth. No mediastinal lymphadenopathy or pleural effusion. Recommend routine clinical correlation with your attending physician.
+          </p>
+          <div class="mt-4 pt-3 border-t border-hairline font-mono text-[10px] text-muted flex flex-col sm:flex-row sm:justify-between gap-1">
+            <span>Signed: [Assigned Consultant Radiologist — revealed upon case assignment]</span>
+            <span>Read on Horos DICOM Workstation</span>
+          </div>
+        </article>
+      </div>
+    </div>
+  </div>
+
+  <!-- B2B Rate Card Modal -->
+  <div id="b2bModal" class="panel-backdrop fixed inset-0 z-50 bg-ink/40 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal('b2bModal')">
+    <div class="bg-surface border border-rule w-full max-w-lg">
+      <div class="px-6 py-4 border-b border-hairline flex items-center justify-between">
+        <div>
+          <div class="font-mono text-[10px] uppercase tracking-[0.14em] text-ink font-semibold">Tier 3 · B2B Clinic Overflow</div>
+          <div class="font-sans font-bold text-lg text-ink">Request a B2B Rate Card</div>
+        </div>
+        <button type="button" onclick="closeModal('b2bModal')" class="w-8 h-8 border border-rule text-ink font-mono text-sm">✕</button>
+      </div>
+      <form onsubmit="submitB2B(event)" class="p-6 space-y-4">
+        <div>
+          <label class="block font-mono text-[10px] uppercase text-muted mb-1">Clinic / Facility Name *</label>
+          <input id="b2bClinic" type="text" required class="w-full px-3 py-2.5 border border-hairline bg-paper text-sm text-ink focus:outline-none focus:border-ink" placeholder="e.g., Metro Diagnostic Center" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-mono text-[10px] uppercase text-muted mb-1">Work Email *</label>
+            <input id="b2bEmail" type="email" required class="w-full px-3 py-2.5 border border-hairline bg-paper text-sm text-ink focus:outline-none focus:border-ink" placeholder="admin@clinic.ph" />
+          </div>
+          <div>
+            <label class="block font-mono text-[10px] uppercase text-muted mb-1">Monthly Volume *</label>
+            <input id="b2bVolume" type="text" required class="w-full px-3 py-2.5 border border-hairline bg-paper text-sm text-ink focus:outline-none focus:border-ink" placeholder="e.g., 150–300 studies" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-mono text-[10px] uppercase text-muted mb-1">Modality Mix *</label>
+          <input id="b2bMix" type="text" required class="w-full px-3 py-2.5 border border-hairline bg-paper text-sm text-ink focus:outline-none focus:border-ink" placeholder="e.g., X-ray, Ultrasound, CT" />
+        </div>
+        <div id="b2bStatus" class="hidden border border-ink bg-paper p-3 text-xs text-ink"></div>
+        <button type="submit" class="w-full py-3 bg-ink text-paper text-sm font-medium hover:bg-ink/85 transition-colors">
+          Submit B2B Inquiry →
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Track My Case Modal (Requires Case ID + Patient Email) -->
+  <div id="trackModal" class="panel-backdrop fixed inset-0 z-50 bg-ink/40 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal('trackModal')">
+    <div class="bg-surface border border-rule w-full max-w-md">
+      <div class="px-6 py-4 border-b border-hairline flex items-center justify-between">
+        <div class="font-sans font-bold text-lg text-ink">Track my case</div>
+        <button type="button" onclick="closeModal('trackModal')" class="w-8 h-8 border border-rule text-ink font-mono text-sm">✕</button>
+      </div>
+      <div class="p-6 space-y-4">
+        <p class="text-xs text-muted leading-relaxed">
+          For privacy (RA 10173), enter <strong>both</strong> your Case ID and the email used during submission.<br />
+          Demo: <code class="font-mono text-ink">RC-2026-8412</code> / <code class="font-mono text-ink">demo@radclear.ph</code> (Tier 2) or <code class="font-mono text-ink">RC-2026-1024</code> / <code class="font-mono text-ink">tier1@radclear.ph</code> (Tier 1).
+        </p>
+        <div class="space-y-2.5">
+          <div>
+            <label class="block font-mono text-[10px] uppercase text-muted mb-1">Case ID</label>
+            <input id="trackCode" type="text" value="RC-2026-8412" placeholder="RC-2026-XXXX" class="w-full px-3 py-2 border border-hairline bg-paper font-mono text-sm text-ink focus:outline-none focus:border-ink" />
+          </div>
+          <div>
+            <label class="block font-mono text-[10px] uppercase text-muted mb-1">Patient Email</label>
+            <input id="trackEmail" type="email" value="demo@radclear.ph" placeholder="you@email.com" class="w-full px-3 py-2 border border-hairline bg-paper font-mono text-sm text-ink focus:outline-none focus:border-ink" />
+          </div>
+          <button type="button" onclick="lookupCase()" class="w-full py-2.5 bg-ink text-paper text-xs font-medium hover:bg-ink/85 transition-colors">
+            Check Status →
+          </button>
+        </div>
+        <div id="trackResult" class="hidden border border-hairline bg-paper p-4 text-xs space-y-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       13. CONFIG, SUPABASE WIRING & STYLIZED RADIOLOGY ENGINE
+  ========================================================== -->
+  <script>
+    const CONFIG = {
+      SUPABASE_URL: 'YOUR_SUPABASE_URL',
+      SUPABASE_ANON_KEY: 'YOUR_SUPABASE_ANON_KEY',
+      DROPBOX_FILE_REQUEST_URL: 'YOUR_DROPBOX_FILE_REQUEST_URL',
+      STORAGE_BUCKET: 'radclear-reports',
+      SUBMIT_CASE_EDGE_FN: '',
+    };
+
+    const isSupabaseLive =
+      CONFIG.SUPABASE_URL.startsWith('http') &&
+      CONFIG.SUPABASE_ANON_KEY.length > 20 &&
+      !CONFIG.SUPABASE_ANON_KEY.includes('YOUR_SUPABASE');
+
+    let sb = null;
+    try {
+      if (isSupabaseLive && window.supabase) {
+        sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+      }
+    } catch (e) {
+      sb = null;
+    }
+
+    if (sb) {
+      ['modePill', 'deskModePill'].forEach(id => {
+        const pill = document.getElementById(id);
+        if (!pill) return;
+        pill.textContent = 'SUPABASE LIVE';
+        pill.classList.remove('text-muted');
+        pill.classList.add('text-ink', 'border-ink', 'bg-paper', 'font-semibold');
+      });
+    }
+
+    // Wire Dropbox File Request links
+    ['dropboxGuideBtn', 'deskDropboxBtn', 'mobDropboxBtn'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (CONFIG.DROPBOX_FILE_REQUEST_URL.startsWith('http')) {
+        el.href = CONFIG.DROPBOX_FILE_REQUEST_URL;
+      } else {
+        el.addEventListener('click', (e) => {
+          e.preventDefault();
+          showInlineNotice('Set CONFIG.DROPBOX_FILE_REQUEST_URL in the script to activate your blind upload link.');
+        });
+      }
+    });
+
+    function showInlineNotice(message) {
+      const deskErr = document.getElementById('deskError');
+      if (deskErr && document.getElementById('desktopDrawer').classList.contains('open')) {
+        deskErr.textContent = message;
+        deskErr.classList.remove('hidden');
+        return;
+      }
+      const tr = document.getElementById('trackResult');
+      if (tr) {
+        openTrackModal();
+        tr.innerHTML = `<div class="text-ink">${message}</div>`;
+        tr.classList.remove('hidden');
+      }
+    }
+
+    // Targeted Credential Profile (revealed ONLY inside Tier 1 Sample PDF & assigned/delivered tracking)
+    const RADIOLOGIST_PROFILE = {
+      name: 'Terence Aaron Burgo, MD, FPCR, FCTMRISP',
+      creds: 'PRC-Licensed Medical Doctor · Certified Radiologist · Fellow, Philippine College of Radiology (FPCR) · Fellow, CT-MRI Society of the Philippines (FCTMRISP)',
+    };
+
+    const DEMO_CASES = [
+      {
+        case_code: 'RC-2026-8412',
+        patient_email: 'demo@radclear.ph',
+        tier: 'tier2',
+        modality: 'Single CT/MRI scan',
+        status: 'under_review',
+        assigned_physician: RADIOLOGIST_PROFILE.name,
+        physician_creds: RADIOLOGIST_PROFILE.creds,
+        report_pdf_key: null,
+      },
+      {
+        case_code: 'RC-2026-1024',
+        patient_email: 'tier1@radclear.ph',
+        tier: 'tier1',
+        modality: 'X-ray report',
+        status: 'delivered',
+        assigned_physician: RADIOLOGIST_PROFILE.name,
+        physician_creds: RADIOLOGIST_PROFILE.creds,
+        report_pdf_key: 'demo-tier1-preview',
+      },
+    ];
+
+    const PRICING = {
+      tier1: {
+        label: 'Tier 1 — Report Interpretation',
+        tat: '6–12 hrs',
+        items: [
+          { id: 't1-xray', name: 'X-ray report', price: 50, tat: '6–12 hrs' },
+          { id: 't1-us', name: 'Ultrasound report', price: 100, tat: '6–12 hrs' },
+          { id: 't1-mammo', name: 'Mammogram report', price: 100, tat: '6–12 hrs' },
+          { id: 't1-ct', name: 'Single CT/MRI report', price: 400, tat: '6–12 hrs' },
+          { id: 't1-complex', name: 'Multi-region/complex report', price: 600, tat: '6–12 hrs' },
+        ],
+      },
+      tier2: {
+        label: 'Tier 2 — Full Second Opinion',
+        tat: 'Under 24 hrs',
+        items: [
+          { id: 't2-xray', name: 'X-ray images', price: 100, tat: 'Under 24 hrs' },
+          { id: 't2-us', name: 'Ultrasound images', price: 200, tat: 'Under 24 hrs' },
+          { id: 't2-ct', name: 'Single CT/MRI scan', price: 750, tat: 'Under 24 hrs' },
+          { id: 't2-complex', name: 'Complex/contrast/multi-study', price: 1000, tat: '24–36 hrs' },
+        ],
+      },
+    };
+
+    const state = {
+      tier: 'tier2',
+      modalityId: 't2-ct',
+      payment: 'QR Ph',
+      uploadPct: 70,
+      mobStep: 1,
+    };
+
+    function getSelectedItem() {
+      const list = PRICING[state.tier].items;
+      return list.find(i => i.id === state.modalityId) || list[0];
+    }
+
+    function formatPHP(n) {
+      return '₱' + n.toLocaleString('en-PH');
+    }
+
+    // ---- Vertical-Slice Barcode Upload Meter ----
+    function renderSliceMeter(id, pct) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const total = 36;
+      const filled = Math.round((pct / 100) * total);
+      let html = '';
+      for (let i = 0; i < total; i++) {
+        let cls = 'slice-bar';
+        if (i < filled - 1) cls += ' filled';
+        else if (i === filled - 1 && pct < 100) cls += ' playhead';
+        else if (pct === 100) cls += ' filled';
+        html += `<div class="${cls}"></div>`;
+      }
+      el.innerHTML = html;
+    }
+
+    function simulateFileUpload() {
+      state.uploadPct = 70;
+      const card = document.getElementById('deskUploadCard');
+      if (card) card.classList.remove('hidden');
+      document.getElementById('deskFileName').textContent = 'Patient_Chest_CT_Scan_DICOM.zip';
+      document.getElementById('deskFilePct').textContent = '70%';
+      document.getElementById('mobFilePct').textContent = '70%';
+      document.getElementById('mobUploadStatus').textContent = 'Uploading...';
+      renderSliceMeter('deskSliceMeter', 70);
+      renderSliceMeter('mobSliceMeter', 70);
+
+      setTimeout(() => {
+        state.uploadPct = 100;
+        document.getElementById('deskFilePct').textContent = '100%';
+        document.getElementById('mobFilePct').textContent = '100%';
+        document.getElementById('mobUploadStatus').textContent = 'Validated DICOM · 124 slices';
+        renderSliceMeter('deskSliceMeter', 100);
+        renderSliceMeter('mobSliceMeter', 100);
+      }, 800);
+    }
+
+    function handleRealFile(input) {
+      if (!input.files || !input.files[0]) return;
+      const f = input.files[0];
+      document.getElementById('deskUploadCard').classList.remove('hidden');
+      document.getElementById('deskFileName').textContent = f.name;
+      document.getElementById('deskZipRef').value = f.name;
+      document.getElementById('deskFileMeta').textContent = (f.size / (1024 * 1024)).toFixed(2) + ' MB · Ready for verification';
+      document.getElementById('deskFilePct').textContent = '100%';
+      renderSliceMeter('deskSliceMeter', 100);
+    }
+
+    // ---- Dual-Mode Intake Controls ----
+    function openIntake(tier, modalityId) {
+      state.tier = tier;
+      state.modalityId = modalityId;
+      state.mobStep = 1;
+      syncIntakeUI();
+
+      if (window.innerWidth >= 768) {
+        document.getElementById('desktopDrawerBackdrop').classList.add('open');
+        document.getElementById('desktopDrawer').classList.add('open');
+      } else {
+        document.getElementById('mobileFlow').classList.remove('hidden');
+        updateMobileStepUI();
+      }
+      renderSliceMeter('mobSliceMeter', state.uploadPct);
+    }
+
+    function closeIntake() {
+      document.getElementById('desktopDrawerBackdrop').classList.remove('open');
+      document.getElementById('desktopDrawer').classList.remove('open');
+      document.getElementById('mobileFlow').classList.add('hidden');
+    }
+
+    function setIntakeTier(tier) {
+      state.tier = tier;
+      state.modalityId = PRICING[tier].items[0].id;
+      syncIntakeUI();
+    }
+
+    function setModality(id) {
+      state.modalityId = id;
+      syncIntakeUI();
+    }
+
+    function setPaymentMethod(method) {
+      state.payment = method;
+      document.querySelectorAll('.pay-opt').forEach(btn => {
+        if (btn.dataset.pay === method) {
+          btn.classList.add('border-ink', 'bg-paper', 'text-ink', 'font-medium');
+          btn.classList.remove('border-hairline', 'bg-surface', 'text-muted');
+        } else {
+          btn.classList.remove('border-ink', 'bg-paper', 'text-ink', 'font-medium');
+          btn.classList.add('border-hairline', 'bg-surface', 'text-muted');
+        }
+      });
+      document.getElementById('deskQrBox').classList.toggle('hidden', method !== 'QR Ph');
+    }
+
+    function syncIntakeUI() {
+      const item = getSelectedItem();
+      const isT1 = state.tier === 'tier1';
+
+      ['deskTier1Btn', 'mobTier1Btn'].forEach(id => {
+        const el = document.getElementById(id);
+        el.className = el.className.replace(/border-ink bg-ink text-paper|border-hairline bg-paper text-ink/g, '').trim();
+        el.classList.add(...(isT1 ? ['border-ink', 'bg-ink', 'text-paper'] : ['border-hairline', 'bg-paper', 'text-ink']));
+      });
+      ['deskTier2Btn', 'mobTier2Btn'].forEach(id => {
+        const el = document.getElementById(id);
+        el.className = el.className.replace(/border-ink bg-ink text-paper|border-hairline bg-paper text-ink/g, '').trim();
+        el.classList.add(...(!isT1 ? ['border-ink', 'bg-ink', 'text-paper'] : ['border-hairline', 'bg-paper', 'text-ink']));
+      });
+
+      document.getElementById('deskModalityPills').innerHTML = PRICING[state.tier].items.map(i => {
+        const active = i.id === item.id;
+        return `<button type="button" onclick="setModality('${i.id}')" class="px-3 py-1.5 text-xs font-mono border transition-colors ${active ? 'border-ink bg-paper text-ink font-semibold' : 'border-hairline bg-surface text-muted hover:border-ink'}">${i.name} (${formatPHP(i.price)})</button>`;
+      }).join('');
+
+      document.getElementById('mobModalityList').innerHTML = PRICING[state.tier].items.map(i => {
+        const active = i.id === item.id;
+        return `<button type="button" onclick="setModality('${i.id}')" class="w-full py-3.5 flex items-center justify-between text-left ${active ? 'text-ink font-semibold underline decoration-[#DF9E23] underline-offset-4' : 'text-muted'}">
+          <span class="text-sm">${i.name}</span>
+          <span class="font-mono text-sm">${formatPHP(i.price)}</span>
+        </button>`;
+      }).join('');
+
+      document.getElementById('deskSummaryText').textContent = `${item.name} — ${formatPHP(item.price)} · ${item.tat}`;
+      document.getElementById('deskQrAmount').textContent = `TOTAL: ${formatPHP(item.price)}.00`;
+      document.getElementById('deskSubmitBtn').textContent = `Submit Case & Assign Radiologist (${formatPHP(item.price)}) →`;
+
+      document.getElementById('mobReviewTier').textContent = PRICING[state.tier].label;
+      document.getElementById('mobReviewModality').textContent = item.name;
+      document.getElementById('mobReviewTat').textContent = item.tat;
+      document.getElementById('mobReviewPrice').textContent = formatPHP(item.price);
+    }
+
+    function updateMobileStepUI() {
+      const names = ['Select Service', 'Contact & Upload', 'Privacy & Consent', 'Review & Pay'];
+      const ptr = [12.5, 37.5, 62.5, 87.5][state.mobStep - 1] || 87.5;
+      document.getElementById('mobRulerPointer').style.left = ptr + '%';
+      document.getElementById('mobStepLabel').textContent = `Step ${state.mobStep} of 4`;
+      document.getElementById('mobStepName').textContent = names[state.mobStep - 1] || 'Confirmed';
+
+      ['mobStep1', 'mobStep2', 'mobStep3', 'mobStep4', 'mobStepDone'].forEach((id, idx) => {
+        document.getElementById(id).classList.toggle('hidden', idx + 1 !== state.mobStep);
+      });
+      document.getElementById('mobBackBtn').classList.toggle('hidden', state.mobStep <= 1 || state.mobStep === 5);
+      document.getElementById('mobFooter').classList.toggle('hidden', state.mobStep === 5);
+      document.getElementById('mobNextBtn').textContent = state.mobStep === 4 ? 'Submit & Pay ↗' : 'Continue →';
+    }
+
+    function mobNext() {
+      if (state.mobStep === 4) { submitCase('mobile'); return; }
+      state.mobStep += 1;
+      updateMobileStepUI();
+    }
+    function mobPrev() {
+      if (state.mobStep > 1) { state.mobStep -= 1; updateMobileStepUI(); }
+    }
+
+    // ---- Case Submission (Demo localStorage + Optional Edge Function) ----
+    async function submitCase(mode) {
+      const isDesk = mode === 'desktop';
+      const email = document.getElementById(isDesk ? 'deskEmail' : 'mobEmail').value.trim();
+      const mobile = document.getElementById(isDesk ? 'deskMobile' : 'mobMobile').value.trim();
+      const c1 = document.getElementById(isDesk ? 'deskConsent1' : 'mobConsent1').checked;
+      const c2 = document.getElementById(isDesk ? 'deskConsent2' : 'mobConsent2').checked;
+      const errEl = document.getElementById(isDesk ? 'deskError' : 'mobError');
+
+      if (!email || !email.includes('@')) {
+        errEl.textContent = 'Please enter a valid patient email address.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (!c1 || !c2) {
+        errEl.textContent = 'Please check both RA 10173 privacy and AI-assisted workflow consent boxes.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+
+      const item = getSelectedItem();
+      let caseCode = 'RC-2026-' + Math.floor(1000 + Math.random() * 9000);
+
+      if (CONFIG.SUBMIT_CASE_EDGE_FN) {
+        try {
+          const res = await fetch(CONFIG.SUBMIT_CASE_EDGE_FN, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              tier: state.tier,
+              modality: item.name,
+              amount_php: item.price,
+              patient_email: email,
+              patient_mobile: mobile || null,
+              payment_method: state.payment,
+              file_storage_key: isDesk ? document.getElementById('deskZipRef').value.trim() : null,
+            }),
+          });
+          if (res.ok) {
+            const json = await res.json();
+            if (json.case_code) caseCode = json.case_code;
+          }
+        } catch (err) {
+          // Graceful fallback to local demo store
+        }
+      }
+
+      try {
+        const stored = JSON.parse(localStorage.getItem('radclear_demo_cases') || '[]');
+        stored.unshift({
+          case_code: caseCode,
+          patient_email: email.toLowerCase(),
+          tier: state.tier,
+          modality: item.name,
+          status: state.tier === 'tier2' ? 'pending_verification' : 'under_review',
+          assigned_physician: state.tier === 'tier2' ? null : RADIOLOGIST_PROFILE.name,
+          physician_creds: state.tier === 'tier2' ? null : RADIOLOGIST_PROFILE.creds,
+          report_pdf_key: null,
+        });
+        localStorage.setItem('radclear_demo_cases', JSON.stringify(stored));
+      } catch (e) {
+        // Ignore storage errors in restricted iframes
+      }
+
+      if (isDesk) {
+        document.getElementById('desktopDrawerBody').innerHTML = `
+          <div class="py-10 space-y-4">
+            <div class="font-mono text-[10px] uppercase tracking-[0.16em] text-amber-signal font-semibold">Case Submitted</div>
+            <h3 class="font-sans font-bold text-3xl text-ink">Reference Created</h3>
+            <div class="border border-hairline bg-paper p-4 font-mono text-sm space-y-1">
+              <div>Case ID: <strong class="text-ink">${caseCode}</strong></div>
+              <div>Email: <span class="text-muted">${email}</span></div>
+              <div>Payment: <span class="text-muted">${state.payment}</span></div>
+            </div>
+            <p class="text-sm text-muted leading-relaxed">
+              Your turnaround countdown begins once payment and readable files are confirmed. Use your Case ID and email in <strong>Track my case ↗</strong>.
+            </p>
+            <button type="button" onclick="location.reload()" class="mt-4 px-5 py-2.5 border border-ink text-ink text-xs font-medium hover:bg-ink hover:text-paper transition-colors">
+              Start another case
+            </button>
+          </div>`;
+        document.getElementById('desktopDrawerFooter').classList.add('hidden');
+      } else {
+        document.getElementById('mobCaseId').textContent = caseCode;
+        state.mobStep = 5;
+        updateMobileStepUI();
+      }
+    }
+
+    // ---- B2B Rate Card Submission (Supabase + localStorage Demo Fallback) ----
+    async function submitB2B(e) {
+      e.preventDefault();
+      const statusEl = document.getElementById('b2bStatus');
+      const payload = {
+        clinic_name: document.getElementById('b2bClinic').value.trim(),
+        work_email: document.getElementById('b2bEmail').value.trim(),
+        monthly_volume: document.getElementById('b2bVolume').value.trim(),
+        modality_mix: document.getElementById('b2bMix').value.trim(),
+      };
+
+      if (sb) {
+        const { error } = await sb.from('b2b_inquiries').insert(payload);
+        if (error) {
+          statusEl.textContent = 'Submission error: ' + error.message;
+          statusEl.classList.remove('hidden');
+          return;
+        }
+        statusEl.textContent = 'Inquiry saved to Supabase. We will send your custom B2B rate card within 1 business day.';
+      } else {
+        try {
+          const prev = JSON.parse(localStorage.getItem('radclear_b2b_inquiries') || '[]');
+          prev.unshift({ ...payload, created_at: new Date().toISOString() });
+          localStorage.setItem('radclear_b2b_inquiries', JSON.stringify(prev));
+        } catch (err) {
+          // Ignore storage errors
+        }
+        statusEl.textContent = 'Thank you. Your rate card request has been logged (DEMO MODE). We respond within 1 business day.';
+      }
+      statusEl.classList.remove('hidden');
+    }
+
+    // ---- Track My Case (Supabase RPC track_case + 15-min signed URL + Demo Fallback) ----
+    async function lookupCase() {
+      const code = document.getElementById('trackCode').value.trim().toUpperCase();
+      const email = document.getElementById('trackEmail').value.trim().toLowerCase();
+      const resultEl = document.getElementById('trackResult');
+      resultEl.classList.remove('hidden');
+
+      if (!code || !email) {
+        resultEl.innerHTML = '<div class="text-ink font-medium">Please enter both Case ID and Patient Email.</div>';
+        return;
+      }
+
+      let row = null;
+
+      if (sb) {
+        try {
+          const { data, error } = await sb.rpc('track_case', { p_case_code: code, p_email: email });
+          if (!error && data && data.length > 0) row = data[0];
+        } catch (err) {
+          row = null;
+        }
+      }
+
+      if (!row) {
+        let local = [];
+        try {
+          local = JSON.parse(localStorage.getItem('radclear_demo_cases') || '[]');
+        } catch (err) {
+          local = [];
+        }
+        row = [...local, ...DEMO_CASES].find(
+          c => c.case_code.toUpperCase() === code && c.patient_email.toLowerCase() === email
+        );
+      }
+
+      if (!row) {
+        resultEl.innerHTML = '<div class="text-ink font-medium">No matching case found. Verify both your Case ID and email address.</div>';
+        return;
+      }
+
+      const showIdentity =
+        (row.tier === 'tier2' && (row.status === 'under_review' || row.status === 'delivered')) ||
+        (row.tier === 'tier1' && row.status === 'delivered');
+
+      const identityBlock = showIdentity
+        ? `<div class="pt-2 border-t border-hairline space-y-0.5">
+             <div class="font-semibold text-ink">${row.assigned_physician || RADIOLOGIST_PROFILE.name}</div>
+             <div class="font-mono text-[10px] text-muted">${row.physician_creds || RADIOLOGIST_PROFILE.creds}</div>
+           </div>`
+        : `<div class="pt-2 border-t border-hairline font-mono text-[10px] text-muted">Physician credentials are revealed upon assignment (Tier 2) or on the delivered PDF (Tier 1).</div>`;
+
+      let pdfBtn = '';
+      if (row.report_pdf_key === 'demo-tier1-preview') {
+        pdfBtn = `<button type="button" onclick="closeModal('trackModal'); openSampleModal();" class="mt-2 px-3 py-1.5 bg-ink text-paper font-mono text-[10px]">Preview Signed Tier 1 PDF Specimen ↗</button>`;
+      } else if (row.report_pdf_key && sb) {
+        pdfBtn = `<button type="button" onclick="openSignedPdf('${row.report_pdf_key}')" class="mt-2 px-3 py-1.5 bg-ink text-paper font-mono text-[10px]">Download Signed PDF (15-min link) ↗</button>`;
+      }
+
+      resultEl.innerHTML = `
+        <div class="font-mono text-[10px] text-amber-signal font-semibold uppercase">Status: ${row.status.replace(/_/g, ' ')}</div>
+        <div class="text-ink font-semibold">${row.case_code} · ${row.tier === 'tier2' ? 'Tier 2 Second Opinion' : 'Tier 1 Report Interpretation'}</div>
+        <div class="text-muted">${row.modality}</div>
+        ${identityBlock}
+        ${pdfBtn}
+      `;
+    }
+
+    async function openSignedPdf(pdfKey) {
+      if (!sb) return;
+      const { data, error } = await sb.storage.from(CONFIG.STORAGE_BUCKET).createSignedUrl(pdfKey, 900);
+      if (error) {
+        showInlineNotice('Unable to generate signed link: ' + error.message);
+        return;
+      }
+      window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+    }
+
+    function openSampleModal() { document.getElementById('sampleModal').classList.add('open'); }
+    function openB2BModal() { document.getElementById('b2bModal').classList.add('open'); }
+    function openTrackModal() { document.getElementById('trackModal').classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    // ---- Stylized Radiology Hero Engine (Pure Inline SVG + Halftone Canvas) ----
+    function populateGantryTicks(groupId) {
+      const g = document.getElementById(groupId);
+      if (!g) return;
+      const cx = 300, cy = 225;
+      let markup = '';
+      for (let deg = 0; deg < 360; deg += 5) {
+        const rad = (deg * Math.PI) / 180;
+        const isMajor = deg % 30 === 0;
+        const rInner = isMajor ? 168 : 172;
+        const rOuter = isMajor ? 182 : 178;
+        const x1 = (cx + Math.cos(rad) * rInner).toFixed(1);
+        const y1 = (cy + Math.sin(rad) * rInner).toFixed(1);
+        const x2 = (cx + Math.cos(rad) * rOuter).toFixed(1);
+        const y2 = (cy + Math.sin(rad) * rOuter).toFixed(1);
+        markup += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${isMajor ? 1.3 : 0.7}" />`;
+      }
+      g.innerHTML = markup;
+    }
+
+    function renderRadiologyCanvases() {
+      const stage = document.getElementById('xrayStage');
+      const lightCanvas = document.getElementById('radHalftoneCanvas');
+      const darkCanvas = document.getElementById('radDarkCanvas');
+      if (!stage || !lightCanvas || !darkCanvas) return;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(320, Math.round(stage.clientWidth));
+      const h = Math.max(240, Math.round(stage.clientHeight));
+
+      // Setup Light Halftone Stipple Canvas
+      lightCanvas.width = Math.round(w * dpr);
+      lightCanvas.height = Math.round(h * dpr);
+      const lctx = lightCanvas.getContext('2d');
+      lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      lctx.clearRect(0, 0, w, h);
+
+      // Setup Dark Film Canvas
+      darkCanvas.width = Math.round(w * dpr);
+      darkCanvas.height = Math.round(h * dpr);
+      const dctx = darkCanvas.getContext('2d');
+      dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      dctx.fillStyle = '#0E0E0E';
+      dctx.fillRect(0, 0, w, h);
+
+      const scaleX = w / 600;
+      const scaleY = h / 450;
+
+      // Lung-field silhouette helper (in 600x450 logical space)
+      const inLungField = (lx, ly) => {
+        // Left lung ellipse approximation
+        const ldx = (lx - 224) / 62;
+        const ldy = (ly - 226) / 106;
+        const inLeft = (ldx * ldx + ldy * ldy) < 1.0 && lx < 282;
+
+        // Right lung ellipse approximation
+        const rdx = (lx - 376) / 62;
+        const rdy = (ly - 226) / 106;
+        const inRight = (rdx * rdx + rdy * rdy) < 1.0 && lx > 318;
+
+        return { hit: inLeft || inRight, dist: Math.min(ldx * ldx + ldy * ldy, rdx * rdx + rdy * rdy) };
+      };
+
+      // Draw diagonal halftone dots on Light canvas inside lung fields
+      const step = 8;
+      lctx.fillStyle = '#0E0E0E';
+      for (let y = 0; y < h; y += step) {
+        const offsetX = ((y / step) % 2) * (step * 0.5);
+        for (let x = offsetX; x < w; x += step) {
+          const lx = x / scaleX;
+          const ly = y / scaleY;
+          const res = inLungField(lx, ly);
+          if (res.hit) {
+            const strength = Math.max(0.15, 1 - res.dist);
+            const r = Math.min(2.6, 0.7 + strength * 1.9);
+            lctx.globalAlpha = 0.22 + strength * 0.45;
+            lctx.beginPath();
+            lctx.arc(x, y, r, 0, Math.PI * 2);
+            lctx.fill();
+          }
+        }
+      }
+      lctx.globalAlpha = 1;
+
+      // Draw subtle dark-film radial vignette & luminous lung density on Dark canvas
+      const vig = dctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.1, w * 0.5, h * 0.5, Math.max(w, h) * 0.56);
+      vig.addColorStop(0, '#1D1D1D');
+      vig.addColorStop(0.72, '#0E0E0E');
+      vig.addColorStop(1, '#080808');
+      dctx.fillStyle = vig;
+      dctx.fillRect(0, 0, w, h);
+
+      // Subtle glowing lung silhouettes
+      const drawGlowLung = (cx, cy) => {
+        const gx = cx * scaleX;
+        const gy = cy * scaleY;
+        const gr = 110 * Math.min(scaleX, scaleY);
+        const grad = dctx.createRadialGradient(gx, gy, gr * 0.1, gx, gy, gr);
+        grad.addColorStop(0, 'rgba(250, 249, 247, 0.08)');
+        grad.addColorStop(1, 'rgba(250, 249, 247, 0)');
+        dctx.fillStyle = grad;
+        dctx.beginPath();
+        dctx.arc(gx, gy, gr, 0, Math.PI * 2);
+        dctx.fill();
+      };
+      drawGlowLung(224, 226);
+      drawGlowLung(376, 226);
+    }
+
+    function initXrayStage() {
+      const stage = document.getElementById('xrayStage');
+      if (!stage) return;
+      let dragging = false;
+
+      populateGantryTicks('gantryTicksLight');
+      populateGantryTicks('gantryTicksDark');
+      renderRadiologyCanvases();
+
+      let resizeTimer;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(renderRadiologyCanvases, 120);
+      });
+
+      const updateSplit = (clientX) => {
+        const rect = stage.getBoundingClientRect();
+        const pct = Math.min(92, Math.max(8, ((clientX - rect.left) / rect.width) * 100));
+        stage.style.setProperty('--split', pct.toFixed(1) + '%');
+      };
+
+      stage.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        stage.setPointerCapture(e.pointerId);
+        updateSplit(e.clientX);
+      });
+      stage.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        updateSplit(e.clientX);
+      });
+      stage.addEventListener('pointerup', () => { dragging = false; });
+      stage.addEventListener('pointercancel', () => { dragging = false; });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      syncIntakeUI();
+      renderSliceMeter('deskSliceMeter', 70);
+      renderSliceMeter('mobSliceMeter', 70);
+      initXrayStage();
+    });
+  </script>
+</body>
+</html>

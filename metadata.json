@@ -1,0 +1,6 @@
+{
+  "name": "RadClear PH",
+  "description": "Online radiology report interpretation and independent second opinions in the Philippines.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,171 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #F4F3F1;
+  --color-surface: #FAF9F7;
+  --color-tint: #EAE8E4;
+  --color-ink: #0E0E0E;
+  --color-rule: #1A1A1A;
+  --color-hairline: #D5D2CC;
+  --color-muted: #52524E;
+  --color-amber-signal: #DF9E23;
+
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-serif: "Newsreader", Georgia, serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #F4F3F1;
+    color: #0E0E0E;
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #DF9E23;
+    outline-offset: 2px;
+  }
+}
+
+/* Giant Full-Width Focus Wordmark */
+.wordmark-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  line-height: 0.92;
+  user-select: none;
+}
+
+.wordmark-letter {
+  font-family: "Inter", system-ui, sans-serif;
+  font-weight: 500;
+  color: #0E0E0E;
+  font-size: clamp(2.4rem, 10vw, 7.65rem);
+  letter-spacing: -0.02em;
+}
+
+.focus-d {
+  display: inline-block;
+  filter: blur(4px);
+  transition: filter 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (max-width: 640px) {
+  .focus-d {
+    filter: blur(2.6px);
+  }
+}
+
+.wordmark-row:hover .focus-d,
+.wordmark-row:focus-within .focus-d,
+.wordmark-row:focus .focus-d {
+  filter: blur(0px);
+}
+
+/* Hero X-Ray Seamless Blend (true alpha transparent PNG) */
+.hero-xray-img {
+  display: block;
+}
+
+/* Subtle Golden-Amber Left Bracket for Plain-Language Sample */
+.amber-bracket {
+  position: relative;
+  padding-left: 20px;
+}
+
+.amber-bracket::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  border-left: 2px solid #DF9E23;
+  border-top: 2px solid #DF9E23;
+  border-bottom: 2px solid #DF9E23;
+}
+
+/* Pricing Ledger Micro-Interaction */
+.ledger-row {
+  transition: background-color 0.14s ease, padding-left 0.14s ease;
+}
+
+.ledger-row:hover {
+  background-color: #EAE8E4;
+  padding-left: 10px;
+}
+
+/* Vertical-Slice Barcode Upload Meter */
+.slice-meter {
+  display: grid;
+  grid-template-columns: repeat(36, 1fr);
+  gap: 2px;
+  height: 26px;
+}
+
+.slice-bar {
+  background-color: #D5D2CC;
+  transition: background-color 0.18s ease;
+}
+
+.slice-bar.filled {
+  background-color: #0E0E0E;
+}
+
+.slice-bar.playhead {
+  background-color: #DF9E23;
+}
+
+/* Mobile Ruler Progress Indicator */
+.ruler-track {
+  position: relative;
+  height: 18px;
+  border-bottom: 1px solid #0E0E0E;
+  background-image:
+    repeating-linear-gradient(to right, #0E0E0E 0, #0E0E0E 1px, transparent 1px, transparent 10%),
+    repeating-linear-gradient(to right, #52524E 0, #52524E 1px, transparent 1px, transparent 2.5%);
+  background-size: 100% 10px, 100% 5px;
+  background-position: bottom left, bottom left;
+  background-repeat: no-repeat;
+}
+
+.ruler-pointer {
+  position: absolute;
+  top: -2px;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 8px solid #DF9E23;
+  transition: left 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* FAQ Accordion */
+details summary::-webkit-details-marker {
+  display: none;
+}
+
+details[open] .faq-plus {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .focus-d,
+  .ledger-row,
+  .slice-bar,
+  .ruler-pointer {
+    transition: none;
+  }
+}
