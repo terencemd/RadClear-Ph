@@ -26,7 +26,6 @@ jobs:
           CLEAN_URL="${CLEAN_URL%/rest/v1}"
           STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
             "${CLEAN_URL}/rest/v1/track_case_view?select=case_code&limit=1" \
-            -H "apikey: ${SUPABASE_ANON_KEY}" \
-            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}")
+            -H "apikey: ${SUPABASE_ANON_KEY}")
           echo "Supabase ping HTTP status: $STATUS"
           test "$STATUS" -ge 200 -a "$STATUS" -lt 300
