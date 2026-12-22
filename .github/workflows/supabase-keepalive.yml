@@ -24,8 +24,35 @@ jobs:
           fi
           CLEAN_URL="${SUPABASE_URL%/}"
           CLEAN_URL="${CLEAN_URL%/rest/v1}"
-          STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
-            "${CLEAN_URL}/rest/v1/track_case_view?select=case_code&limit=1" \
+          RESPONSE=$(mktemp)
+          trap 'rm -f "$RESPONSE"' EXIT
+          STATUS=$(curl -sS -o "$RESPONSE" -w "%{http_code}" \
+            "${CLEAN_URL}/rest/v1/track_case_view?select=case_code&limit=0" \
             -H "apikey: ${SUPABASE_ANON_KEY}")
           echo "Supabase ping HTTP status: $STATUS"
-          test "$STATUS" -ge 200 -a "$STATUS" -lt 300
+          if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 300 ]; then
+            exit 0
+          fi
+          python3 - "$RESPONSE" <<'PY'
+          import json, sys
+          try:
+              body = json.load(open(sys.argv[1], encoding="utf-8"))
+              if not isinstance(body, dict):
+                  body = {}
+          except (OSError, ValueError):
+              body = {}
+          code = str(body.get("code", "")).lower()
+          msg = str(body.get("message", "")).lower()
+          if ("api key" in msg and ("invalid" in msg or "missing" in msg)) or "invalid_api_key" in code:
+              result = "API key rejected by gateway"
+          elif "jwt" in msg or code in ("pgrst301", "pgrst302", "pgrst303"):
+              result = "JWT/authentication rejected"
+          elif code == "42501" or "permission denied" in msg:
+              result = "database permission denied"
+          elif code in ("42p01", "pgrst205") or "schema cache" in msg:
+              result = "database endpoint/view not found"
+          else:
+              result = "unclassified response; inspect project API logs"
+          print("Supabase diagnostic: " + result)
+          PY
+          exit 1
